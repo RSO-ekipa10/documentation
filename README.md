@@ -4,14 +4,47 @@ Tehnična dokumentacija in poročilo projekta **Chance**, večnajemniške oblač
 (predmet Računalniške storitve v oblaku, 2026/27). Koda je v ostalih repozitorijih organizacije
 [RSO-ekipa10](https://github.com/RSO-ekipa10); tu je opisano, kaj sistem dela, kako je zgrajen in zakaj tako.
 
-## Zgradba
+Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura, storitve in repozitoriji.
 
-| Pot | Vsebina |
-|---|---|
-| `porocilo/00-uvod.md` | Kaj je Chance, arhitektura, storitve in repozitoriji |
-| `porocilo/01-*.md` do `porocilo/24-*.md` | Ena datoteka za vsako zahtevo predmeta |
+## Zahteve
 
-Vsaka zahteva ima enake razdelke:
+Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 14. 12. 2026.
+
+V oblaku še nič ne teče: ✓ pomeni, da del deluje in je preizkušen lokalno (testi, Docker Compose, cevovod na
+GitHubu). V gruči AKS ga preverimo ob prvi namestitvi ([8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md)).
+
+| # | Zahteva | Obvezna | Točke | Stanje |
+|---|---|---|---|---|
+| 1 | [Repozitorij](porocilo/01-repozitorij.md) | da | 2 | ✓ |
+| 2 | [Mikrostoritve in cloud-native aplikacija](porocilo/02-mikrostoritve-in-cloud-native.md) | da | 5 | ◐ še ne v gruči |
+| 3 | [Podatkovna baza za vsako mikrostoritev](porocilo/03-podatkovna-baza-za-vsako-mikrostoritev.md) | da | 3 | ✓ |
+| 4 | [Dokumentacija](porocilo/04-dokumentacija.md) | da | 3 | ◐ nastaja sproti |
+| 5 | [Dokumentacija API](porocilo/05-dokumentacija-api.md) | ne | 4 | ◐ manjkajo primeri |
+| 6 | [Cevovod CI/CD](porocilo/06-cevovod-ci-cd.md) | ne | 6 | ◐ namestitev še ne teče |
+| 7 | [Helm charts](porocilo/07-helm-charts.md) | ne | 5 | ◐ še ne nameščeni |
+| 8 | [Namestitev v oblak](porocilo/08-namestitev-v-oblak.md) | da | 6 | ○ |
+| 9 | [Zunanji API](porocilo/09-zunanji-api.md) | ne | 4 | ✓ |
+| 10 | [Večnajemništvo](porocilo/10-vecnajemnistvo.md) | ne | 6 | ◐ nivo Kubernetes |
+| 11 | [Preverjanje zdravja](porocilo/11-preverjanje-zdravja.md) | ne | 5 | ✓ |
+| 12 | [Event sourcing in CQRS](porocilo/12-event-sourcing-in-cqrs.md) | ne | 6 | ◐ bralni model |
+| 13 | [Izolacija in toleranca napak](porocilo/13-izolacija-in-toleranca-napak.md) | ne | 6 | ✓ |
+| 14 | [Upravljanje s konfiguracijo](porocilo/14-upravljanje-s-konfiguracijo.md) | ne | 5 | ✓ |
+| 15 | [Grafični vmesnik](porocilo/15-graficni-vmesnik.md) | da | 5 | ✓ |
+| 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ◐ še ne nameščena |
+| 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ○ |
+| 18 | [Event streaming](porocilo/18-event-streaming.md) | ne | 6 | ✓ |
+| 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ◐ še ne v gruči |
+| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ storitve še brez metrik |
+| 21 | [Vmesna predstavitev](porocilo/21-vmesna-predstavitev.md) | dodatno | 10 | ○ |
+| 22 | [Terraform](porocilo/22-terraform.md) | dodatno | 3 | ◐ še ne uveljavljen |
+| 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
+| 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
+
+V točkah osnovnih zahtev (100): ✓ 36, ◐ 53, ○ 11. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
+
+## Zgradba poročila
+
+Vsaka zahteva ima svojo datoteko z enakimi razdelki:
 
 1. **Zahteva**: naloga in njene minimalne zahteve, vsaka s stanjem in mestom, kjer je izpolnjena.
 2. **Kaj smo naredili**: rešitev v nekaj stavkih.
@@ -20,6 +53,5 @@ Vsaka zahteva ima enake razdelke:
 5. **Dokazi**: testi, ukazi in posnetki zaslona.
 6. **Omejitve in naslednji koraki**.
 
-Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano.
-
-Dokumentacija nastaja sproti: sprememba, ki vpliva na zahtevo, posodobi tudi njeno datoteko.
+Dokumentacija nastaja sproti: sprememba, ki vpliva na zahtevo, posodobi tudi njeno datoteko in vrstico v tabeli
+zgoraj.
