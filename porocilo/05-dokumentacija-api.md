@@ -1,0 +1,56 @@
+# 5. Dokumentacija API
+
+| Obvezna | Točke | Stanje |
+|---|---|---|
+| ne | 4 | ◐ pogodbe so, manjkajo primeri |
+
+## Zahteva
+
+Ustvarite dokumentacijo za API.
+
+| Minimalna zahteva | Stanje | Kje |
+|---|---|---|
+| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, payment-provider |
+| Formati zahtev in odgovorov | ✓ | sheme v pogodbah, preverjene s testi |
+| Primeri tovorov | ◐ | ne pri vseh operacijah |
+| Sporočila o napakah za vsako storitev | ✓ | enotna oblika RFC 9457 s stalnim poljem `code` |
+
+## Kaj smo naredili
+
+Vsaka storitev z API-jem ima pogodbo OpenAPI 3.1, napisano pred kodo. Dogodki, ki jih storitev objavlja ali bere,
+so opisani v AsyncAPI 3.0 (`contracts/asyncapi.yaml`), pravila za uporabnike pogodbe pa v `contracts/README.md`.
+Notranji API-ji (bremenitev in financiranje v trading) imajo svojo pogodbo, ločeno od javne.
+
+## Kako deluje
+
+- **Pogodba najprej.** Pogodba nastane pred kodo; storitev, ki kliče drugo, ima v `contracts/outgoing/` opis klicev,
+  ki jih pričakuje, in v `contracts/external/` kopijo tuje pogodbe s kontrolno vsoto.
+- **Testi pogodb.** Testi preverijo, da ima vsaka pot v kodi svojo operacijo v pogodbi in obratno, ter da vsak odgovor
+  ustreza shemi. Sprememba API-ja brez spremembe pogodbe zato ne gre skozi cevovod.
+- **Napake.** Vse storitve vračajo napake kot `application/problem+json` (RFC 9457): `type`, `title`, `status`,
+  `detail` in stalno polje `code` (na primer `insufficient_credits`, `market_not_open`), na katerega se lahko zanese
+  odjemalec. Napaka validacije našteje napačna polja.
+- **Spletni vmesnik** ima kopije pogodb in iz njih preverja meje vnosov, preden pošlje zahtevo.
+
+## Analiza
+
+- **OpenAPI namesto zbirke Postman.** Pogodba OpenAPI je strojno berljiva in jo testi uporabijo neposredno; zbirka
+  Postman bi bila ločen opis, ki bi se razšel s kodo. Iz OpenAPI se da prikaz (Swagger UI, Redoc) ali zbirko Postman
+  ustvariti po potrebi.
+- **AsyncAPI za dogodke.** Dogodki so prav tako API: druge storitve se nanje zanašajo. Brez pogodbe bi se sprememba
+  polja v dogodku pokazala šele kot napaka bralca.
+- **Kopija tuje pogodbe s kontrolno vsoto** namesto skupne knjižnice: storitvi ostaneta neodvisni, sprememba izvirne
+  pogodbe pa se opazi, ko kopija ni več enaka.
+
+## Dokazi
+
+- [tenants/contracts](https://github.com/RSO-ekipa10/tenants/tree/main/contracts),
+  [payments/contracts](https://github.com/RSO-ekipa10/payments/tree/main/contracts),
+  [trading/contracts](https://github.com/RSO-ekipa10/trading/tree/main/contracts).
+- Testi pogodb v `tests/` vsake storitve.
+
+## Omejitve in naslednji koraki
+
+- Primeri zahtev in odgovorov (`examples`) pri vseh operacijah.
+- Pogodba za market-data, ko dobi bralni model.
+- Prikaz pogodb v brskalniku (Redoc ali Swagger UI).

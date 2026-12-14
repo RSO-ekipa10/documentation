@@ -1,0 +1,70 @@
+# 3. Podatkovna baza za vsako mikrostoritev
+
+| Obvezna | Točke | Stanje |
+|---|---|---|
+| da | 3 | ✓ narejeno |
+
+## Zahteva
+
+Vsaki mikrostoritvi, ki potrebuje trajno shranjevanje podatkov, zagotovite lastno podatkovno bazo.
+
+| Minimalna zahteva | Stanje | Kje |
+|---|---|---|
+| Relacijska ali NoSQL baza | ✓ | PostgreSQL 18, repozitorij [database](https://github.com/RSO-ekipa10/database) |
+| Vsaka storitev s trajnimi podatki ima svojo bazo | ✓ | baze `tenants`, `payments`, `audit`, `markets`, `trading`, `market_data`, `keycloak` |
+| Ni neposrednega dostopa do tujih baz | ✓ | vsaka baza ima svojo prijavno vlogo; `CONNECT` je vsem drugim odvzet |
+| Storitve pišejo in berejo svoje podatke | ✓ | adapterji PostgreSQL v `src/adapters` vsake storitve |
+| Tabele in podatki | ✓ | migracije v mapi `migrations/` vsake storitve |
+
+## Kaj smo naredili
+
+En strežnik PostgreSQL v gruči ima za vsako storitev svojo bazo in svojo prijavno vlogo z najmanjšimi pravicami.
+Vloga je lastnica svoje baze, vse pravice na njej, tudi povezava (`CONNECT`), pa so odvzete vsem ostalim. Poverilnice
+ene storitve zato ne odprejo niti povezave do baze druge storitve. Storitve brez trajnih podatkov (market-maker,
+payment-provider, web, prehod) baze nimajo.
+
+## Kako deluje
+
+- **Postavitev baz.** Chart `database` namesti strežnik (StatefulSet z enim podom in 8 GiB diska) in po vsaki
+  namestitvi požene opravilo (Job), ki ustvari manjkajoče vloge in baze, vlogam znova nastavi gesla iz Secreta in
+  omejitve povezav ter vsem drugim odvzame pravice. Opravilo nikoli ničesar ne zbriše.
+- **Omejitve povezav.** Vsaka vloga sme imeti največ 10 povezav (Keycloak 20) od skupnih 100. Storitev drži največ 5
+  povezav na pod, zato se med posodobitvijo zvrstita dva poda. Ena storitev, ki pušča povezave, ne more zasesti
+  celotnega strežnika (pregrada, angl. bulkhead).
+- **Sheme v bazi.** Vsaka baza ima shemo `shared` za podatke, ki niso od enega najemnika (seznam najemnikov, izhodna
+  in vhodna tabela dogodkov), in eno shemo za vsakega najemnika (`tenant_<id>`) z enakimi tabelami
+  ([10. Večnajemništvo](10-vecnajemnistvo.md)).
+- **Migracije.** Datoteke SQL v `migrations/shared/` in `migrations/tenant/` so oštevilčene in se ob zagonu izvedejo
+  po vrsti, vsaka enkrat. Vsaka shema hrani seznam izvedenih datotek s kontrolno vsoto; datoteka, spremenjena po
+  izvedbi, ustavi zagon. Pod hkratnim zaklepom (advisory lock) več podov ne migrira hkrati.
+- **Tuji podatki.** Storitev, ki potrebuje podatke druge, jih dobi z dogodki in hrani lastno kopijo. Trading ima
+  kopijo vsakega trga iz dogodkov `MarketOpened`, `MarketClosed` in `MarketResolved`. Kopija se spremeni samo ob
+  višji različici trga, zato vrstni red in ponovitve dogodkov ne spremenijo izida. Stolpci s tujimi identifikatorji
+  (`market_id`, `tenant_id`, uporabnik) nimajo tujih ključev.
+- **Omejitve kot zadnja varovalka.** Pravila kode so ponovljena v bazi: negativno stanje, druga knjižba istega
+  poslovnega ključa ali cena izven mreže zavrne tudi baza.
+
+## Analiza
+
+- **En strežnik z bazo na storitev namesto strežnika na storitev.** Sedem strežnikov PostgreSQL bi na enem majhnem
+  vozlišču porabilo vsak vsaj nekaj sto MiB pomnilnika. Logična ločitev (baza in vloga na storitev) izpolni bistvo
+  vzorca: nobena storitev ne bere tujih tabel in vsaka sama spreminja svojo shemo. Cena: strežnik je skupna točka
+  odpovedi in skupni vir (CPU, disk). Omejitve povezav zmanjšajo vpliv ene storitve na druge; kasneje lahko strežnik
+  zamenja upravljana storitev v Azure brez spremembe storitev (spremeni se le `DATABASE_URL`).
+- **Lastna kopija ali klic.** Trading bi lahko ob vsakem nakupu poklical markets in vprašal, ali je trg odprt. Lastna
+  kopija iz dogodkov pomeni, da trading trguje tudi, ko markets ne teče, in da nakup ne čaka na drug klic. Cena:
+  kopija je za trenutek starejša od izvirnika, zato se zaprtje trga pozna z zamikom nekaj sekund.
+- **PostgreSQL.** Relacijska baza zaradi transakcij čez več tabel (knjižba, stanje in izhodna tabela v eni
+  transakciji), omejitev in shem za ločitev najemnikov, ki jih NoSQL baze nimajo v tej obliki.
+
+## Dokazi
+
+- `helm test` charta `database` se prijavi kot vsaka vloga in preveri, da odpre samo svojo bazo.
+- `scripts/test-setup.sh` v repozitoriju database preveri postavitev vlog in baz na pravem strežniku.
+- Integracijski testi storitev tečejo na PostgreSQL 18.
+
+## Omejitve in naslednji koraki
+
+- Varnostne kopije baze še niso urejene.
+- Ena replika strežnika: ob ponovnem zagonu poda so storitve nekaj sekund brez baze (sonde pripravljenosti jih
+  medtem umaknejo iz prometa).
