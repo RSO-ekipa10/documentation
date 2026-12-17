@@ -30,7 +30,9 @@ posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storit
 | payments → trading (bremenitev) | da | da, bremenitev je idempotentna po id dviga | da |
 | markets → trading (financiranje) | da | da, idempotentno po id trga | da |
 | market-maker → trading | da, na poskus | samo branja; postavljanje ponudb nikoli | en za vse klice, odpre se po zaporednih napakah |
-| tenants → Keycloak | da | da, samo idempotentni klici | da |
+| tenants → Keycloak | da, `KEYCLOAK_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klici so idempotentni | da, odpre se po 5 zaporednih napakah, poskus čez 10 s |
+| tenants → markets (deljena povezava) | da, `MARKETS_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klic samo vpraša | da |
+| audit-export → audit (prek prehoda) | da, na stran, in rok za celoten izvoz | samo ob napaki omrežja, časovni omejitvi in `502`, `503`, `504`; upošteva `Retry-After` | en za vse izvoze instance |
 
 Ponovni poskusi čakajo vse dlje (eksponentno) z naključnim odmikom (jitter), da se odjemalci ne sinhronizirajo.
 Neidempotenten klic se ne ponovi slepo: market-maker po neuspehu znova prebere knjigo, ker so cene morda zastarele.
@@ -57,13 +59,13 @@ pod), NetworkPolicy dovoli le potrebne povezave, vsak zabojnik ima omejitev pomn
 
 | Ne teče | Kaj še deluje | Kaj ne |
 |---|---|---|
-| markets | trgovanje na odprtih trgih (trading ima svojo kopijo trga) | novi trgi, zapiranje, razreševanje |
+| markets | trgovanje na odprtih trgih (trading ima svojo kopijo trga) | novi trgi, zapiranje, razreševanje, pridružitev prek deljene povezave (`503`) |
 | market-maker | nakupi proti ponudbam, ki že stojijo | osvežitev cen |
 | payments | trgovanje, portfelj | pologi in dvigi |
 | trading | seznam trgov, polog pri ponudniku (kredit se pripiše, ko trading spet teče) | nakupi, stanje |
 | posrednik NATS | vse zahteve; dogodki čakajo v izhodnih tabelah | odziv drugih storitev na dogodke (zamik) |
 | Keycloak | žetoni, ki že obstajajo (do 5 minut); tenants sprejema spremembe in jih uskladi pozneje | nova prijava |
-| audit | vse; audit dohiti zamujeno iz toka (30 dni) | branje revizijske sledi |
+| audit | vse; audit dohiti zamujeno iz toka (30 dni) | branje in izvoz revizijske sledi (izvoz vrne `502` ali `503`, nikoli dela datoteke) |
 
 ## Analiza
 

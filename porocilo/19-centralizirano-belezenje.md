@@ -27,7 +27,14 @@ storitev ne pozna Lokija ali Fluent Bit.
 - **Oznake v Lokiju.** Loki indeksira samo oznake, zato jih je malo in so stalne: `namespace`, `app`, `tenant` in
   `job`. `correlationId` ni oznaka, ampak se išče v vrstici (`|= "<id>"`), sicer bi vsaka zahteva ustvarila nov niz.
 - **Sledenje zahtevi.** `correlationId` potuje z zahtevo in z dogodki, zato ena poizvedba pokaže vse vrstice ene
-  operacije po vseh storitvah.
+  operacije po vseh storitvah. Storitev vzame id iz glave `X-Correlation-Id` ali naredi novega in ga vrne v odgovoru.
+- **Saga ohrani id zahteve.** Polog in dvig si v bazi zapomnita id korelacije zahteve, ki ju je začela. Bremenitev v
+  trading in dogodek, ki polog ali dvig konča, nosita ta id tudi takrat, ko ga konča webhook ponudnika ali ozadno
+  opravilo minute pozneje. `causationid` pove, kaj ga je končalo: id dogodka ponudnika ali opravilo (`deposit-check`,
+  `payout`). Vrstica iz časa pred tem stolpcem dobi id tistega, kar jo je končalo.
+- **Revizijska sled po id.** audit hrani `correlationId` vsakega dogodka, skrbnik organizacije pa z
+  `GET /v1/audit?correlationId=<id>` dobi vse dogodke ene operacije ([12](12-event-sourcing-in-cqrs.md)). Funkcija
+  za izvoz pošlje svoj id korelacije z vsako stranjo, zato se izvoz najde tudi v dnevnikih storitve audit.
 - **Opozorilo.** Grafana vsako minuto izvede poizvedbo
   `sum(count_over_time({namespace="prod"} |= "WithdrawalFailed" [5m]))` in sproži opozorilo, ko v zadnjih petih
   minutah najde vsaj eno vrstico. Opozorilo gre na kontaktno točko po e-pošti; ujemajoče vrstice so tudi zadnja plošča
@@ -43,12 +50,20 @@ storitev ne pozna Lokija ali Fluent Bit.
   beleženje, Kubernetes pa dnevnike hrani tudi, ko Loki ne teče.
 - **Malo oznak.** Vsaka nova kombinacija oznak je nov tok v Lokiju; oznaka z neomejenimi vrednostmi (id uporabnika,
   id zahteve) bi ga upočasnila.
+- **Id zahteve shranjen pri pologu in dvigu** namesto novega id ob webhooku. Brez njega bi imel dogodek, ki sago
+  konča, id webhooka ali opravila, in pot od klika v vmesniku do pripisa kreditov bi bila razdeljena na več poizvedb.
+  Cena: stolpec v shemi vsakega najemnika (nova migracija). Id lahko izbere klicatelj, zato storitev sprejme le 1 do
+  128 varnih znakov in drugega zamenja z novim.
 
 ## Dokazi
 
 - `docker compose up` v repozitoriju observability zažene vse štiri komponente s prikazno storitvijo; obe opozorili se
   sprožita.
 - `helm test` charta preveri, da Loki in Grafana odgovarjata.
+- payments: dogodek, ki konča polog, ima id zahteve, ki je polog ustvarila, ne webhooka (`tests/web/webhook-api.test.ts`);
+  id ostane isti od zahteve prek bremenitve do dogodka, ki konča dvig (`tests/usecases/provider-events.test.ts`), tudi
+  ko polog konča ozadno opravilo (`tests/usecases/jobs.test.ts`); migracija doda stolpec obstoječim shemam
+  (`tests/integration/migrations.integration.test.ts`).
 
 ## Omejitve in naslednji koraki
 

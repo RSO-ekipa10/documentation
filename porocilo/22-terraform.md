@@ -34,6 +34,11 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
   `CanNotDelete`, zato nobena konfiguracija ne more izbrisati lastnega stanja.
 - **Prevzem namesto ponovnega ustvarjanja.** Skupina virov `rso-rg` in gruča `rso-cluster` sta bili ustvarjeni ročno;
   prevzem v Terraform je pripravljen z bloki `import`, ne z brisanjem in ponovnim ustvarjanjem.
+- **Skaliranje gruče.** Pripravljena koda za prevzem že vsebuje dogovorjeno skaliranje: samodejno skaliranje
+  vozlišč med enim in dvema (drugo vozlišče samo, dokler kateri pod čaka na prostor) in dodatek KEDA za storitve, ki
+  se skalirajo po zaostanku dogodkov. Ker gruča še ni prevzeta, se obe spremembi naredita z enim ukazom vsaka; README
+  repozitorija ima zanju postopek s stroški (drugo vozlišče približno 0,14 USD na uro, dokler teče) in vrstni red
+  izklopa. KEDA je v kodi izvzeta iz sprememb (`ignore_changes`), ker jo vklapljamo in izklapljamo ročno.
 - **Varovala.** Repozitoriji imajo `prevent_destroy` in `archive_on_destroy`; Terraform repozitorijev nikoli ne
   ustvari ali izbriše.
 - **Postopek.** `terraform plan -out`, pregled načrta (ustavimo se pri vsakem `destroy` ali `replace`), `apply`
@@ -61,5 +66,6 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
 ## Omejitve in naslednji koraki
 
 1. Prvi `apply` za RSO-ekipa10 (identiteta, spremenljivke, okolja, pravila vej).
-2. Prevzem `rso-rg` in `rso-cluster` z bloki `import`.
+2. Prevzem `rso-rg` in `rso-cluster` z bloki `import`, šele po ukazu za razpon samodejnega skaliranja, da načrt
+   prevzema ne pokaže razlik v številu vozlišč. Ukaza za skaliranje še nista bila izvedena.
 3. Opozorilo proračuna na skupini virov, identiteta samo za branje in `plan` ob vsakem pull requestu.

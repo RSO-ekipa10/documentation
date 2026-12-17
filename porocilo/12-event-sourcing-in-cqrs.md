@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ event sourcing in ponovno predvajanje narejena, ločen bralni model še ne |
+| ne | 6 | ✓ narejeno; bralni model cen v market-data še ne |
 
 ## Zahteva
 
@@ -11,13 +11,17 @@ Implementirajte vzorca Event Sourcing in CQRS.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Event Sourcing za sledenje sprememb podatkov | ✓ | knjiga (ledger) kreditov in delnic v [trading](https://github.com/RSO-ekipa10/trading) |
-| CQRS za ločena modela branja in pisanja | ◐ | v trading ločeni projekciji; samostojen bralni model market-data še ni zgrajen |
+| CQRS za ločena modela branja in pisanja | ✓ | v trading ločeni projekciji; samostojen bralni model revizijske sledi v [audit](https://github.com/RSO-ekipa10/audit) |
 | Ponovno predvajanje dogodkov za obnovo stanja | ✓ | ukaz `npm run replay` v trading |
 
 ## Kaj smo naredili
 
 Krediti in delnice niso shranjeni kot števila, ki se spreminjajo. Vsak premik je dogodek, dodan v knjigo, ki se ne
 spreminja, samo dopolnjuje. Stanje računa in pozicije so projekcija teh dogodkov in se dajo kadarkoli znova izračunati.
+
+Revizijska sled je samostojen bralni model. Storitev audit iz dogodkov vseh storitev, ki objavljajo, gradi dnevnik
+vsake organizacije v svoji bazi, skrbnik organizacije pa ga bere prek njenega API-ja. Ukazi gredo v storitve, ki
+dogodke objavijo; audit nima nobene poti za pisanje in ne kliče nobene storitve.
 
 ## Kako deluje
 
@@ -47,6 +51,22 @@ Branje stanja (portfelj, denarnica, glava strani) bere samo projekciji, ne knjig
 shranjenima projekcijama; `--rebuild` projekciji zamenja s ponovno izračunanima. Testi primerov uporabe po vsakem
 scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 
+**Bralni model revizijske sledi (audit).**
+- audit bere tokove `TENANTS`, `PAYMENTS`, `MARKETS` in `TRADING`, vsakega s svojim trajnim potrošnikom, in vsak
+  dogodek z veljavno ovojnico CloudEvents zapiše kot vnos v dnevnik njegove organizacije, v shemi te organizacije.
+  Vnos in id dogodka v vhodni tabeli se potrdita v isti transakciji, zato ponovljena dostava ne naredi drugega vnosa.
+- Vnos ima zaporedno številko `seq` (1, 2, 3 ... brez lukenj za vsako organizacijo), vrsto in vir dogodka, glavni id
+  (`subject`), izvajalca (`actor`), čas dogodka, `correlationId`, `causationId` in podatke dogodka, kot so prišli.
+- **Veriga zgoščenih vrednosti.** `hash` vnosa je SHA-256 nad `hash` prejšnjega vnosa in kanoničnim zapisom ostalih
+  polj (urejeni ključi, brez presledkov, UTF-8). Sprememba, odstranitev ali vrinjenje vnosa pretrga verigo od tam
+  naprej. Sprožilec zavrne `UPDATE`, `DELETE` in `TRUNCATE`; nič se ne briše.
+- **Branje.** `GET /v1/audit` vrne vnose organizacije iz žetona, od najnovejšega, s filtri `type`, `from`, `to`,
+  `correlationId`, `actor` in `subject` ter s kazalcem (cursor) za naslednjo stran. `GET /v1/audit/verify` verigo
+  izračuna znova, stran za stranjo, in vrne `{valid, entries, brokenAtSeq}`. Obe poti zahtevata vlogo `tenant-admin`.
+  Proces izvaja največ dve preverjanji hkrati; tretje dobi `503 verify_busy` z glavo `Retry-After`.
+- Dogodek organizacije, ki še nima dnevnika, audit negativno potrdi z zakasnitvijo in ga prebere znova, ko je
+  zapisan njen `TenantCreated`. API do takrat odgovarja `503 tenant_not_ready`.
+
 ## Analiza
 
 - **Zakaj knjiga dogodkov za denar.** Pri kreditih je zgodovina pomembnejša od trenutnega stanja: vsak premik ima
@@ -58,10 +78,20 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - **Ločen bralni model za cene (CQRS).** Seznami trgov in zgodovina cen se berejo veliko pogosteje, kot se spreminjajo,
   in v drugačni obliki, kot jo potrebuje pisanje. Zato jih bo gradila storitev market-data iz dogodkov
   `MarketOpened`, `TradeExecuted` in drugih, s svojo kopijo dogodkov, iz katere bralni model kadarkoli zgradi znova.
+- **Revizijska sled kot ločen bralni model** namesto branja zgodovine iz storitev samih. Tokovi v posredniku hranijo
+  dogodke 30 dni, Loki dnevnike tri dni, vsaka storitev pa bi lahko svoje vrstice spremenila. audit zbere
+  dogodke vseh storitev na enem mestu, jih nikoli ne briše in vanj ne piše nobena druga storitev. Branje celotne
+  zgodovine, na primer preverjanje verige, obremeni samo audit, ne storitev, ki obdelujejo ukaze.
 - **Cena.** Vsak nov pogled na podatke je nova projekcija; spremembe oblike dogodkov morajo ostati združljive s starimi
-  dogodki, ker se ti ne spreminjajo.
+  dogodki, ker se ti ne spreminjajo. Vnos v revizijski sledi se pojavi šele, ko dogodek pride iz posrednika
+  (zakasnjena konsistentnost), dnevnik samo raste, vnosi ene organizacije pa se zaradi zaklepa na organizacijo
+  zapisujejo eden za drugim.
 - **Meja varovala.** Sprožilec ustavi napake kode in orodij, ne pa nekoga z geslom lastnika tabele, ki bi sprožilec
   lahko odstranil. Ločena vloga za migracije in vloga, ki sme samo `SELECT` in `INSERT`, bi to luknjo zaprla.
+- **Zato v audit še veriga zgoščenih vrednosti.** Pokaže spremembo, narejeno mimo kode, tudi z geslom lastnika.
+  Ne pokaže pa prepisa, ki znova izračuna vse naslednje vrednosti, in odrezanega konca dnevnika; to odkrije le zadnja
+  vrednost `hash`, shranjena drugje. Pravilo zgoščevanja je objavljeno v pogodbi storitve s primerom v Pythonu, zato
+  verigo lahko preveri kdorkoli brez naše kode, tudi v izvoženi datoteki ([16](16-serverless-funkcija.md)).
 
 ## Dokazi
 
@@ -69,7 +99,18 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - Integracijski test na pravem PostgreSQL: polog, povračilo ali poravnava, dostavljeni večkrat hkrati, spremenijo
   knjigo enkrat.
 - `npm run replay` na bazi lokalnega prikaza.
+- audit: testi verige (`tests/domain/hash-chain.test.ts`, `tests/usecases/verify-chain.test.ts`), test, da nobena
+  datoteka kode ne spreminja ali briše vnosov (`tests/adapters/append-only.test.ts`), testi poti in tokov proti
+  pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS preverijo sprožilec,
+  verigo, ki pokaže vrstico, spremenjeno z izklopljenim sprožilcem (`tests/integration/migrations.integration.test.ts`,
+  `tests/integration/store.integration.test.ts`), in štiri potrošnike (`tests/integration/broker.integration.test.ts`).
+- `npm run e2e:local` v audit proti zagnani storitvi: pošlje dogodke dveh organizacij, preveri filtre, kazalec, ločitev
+  organizacij in vloge, nato spremeni vrstico v bazi in preveri, da `verify` vrne spremenjeni vnos v `brokenAtSeq`.
 
 ## Omejitve in naslednji koraki
 
 - Bralni model v market-data: seznami trgov, cene in zgodovina za grafikon, z obnovo iz lastne kopije dogodkov.
+- Revizijske sledi ni mogoče zgraditi znova: tok hrani dogodke 30 dni, dnevnik pa vse od začetka. Izguba baze audit
+  je zato izguba sledi, varnostne kopije ([3](03-podatkovna-baza-za-vsako-mikrostoritev.md)) so zanjo nujne.
+- audit se v bazo prijavi kot lastnik svojih tabel. Ločena prijava samo za migracije bi zožila, kdo lahko obide
+  sprožilec.
