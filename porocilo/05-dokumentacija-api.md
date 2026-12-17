@@ -10,16 +10,17 @@ Ustvarite dokumentacijo za API.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, payment-provider |
+| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, payment-provider in audit-export |
 | Formati zahtev in odgovorov | ✓ | sheme v pogodbah, preverjene s testi |
 | Primeri tovorov | ◐ | ne pri vseh operacijah |
 | Sporočila o napakah za vsako storitev | ✓ | enotna oblika RFC 9457 s stalnim poljem `code` |
 
 ## Kaj smo naredili
 
-Vsaka storitev z API-jem ima pogodbo OpenAPI 3.1, napisano pred kodo. Dogodki, ki jih storitev objavlja ali bere,
-so opisani v AsyncAPI 3.0 (`contracts/asyncapi.yaml`), pravila za uporabnike pogodbe pa v `contracts/README.md`.
-Notranji API-ji (bremenitev in financiranje v trading) imajo svojo pogodbo, ločeno od javne.
+Vsaka storitev z API-jem ima pogodbo OpenAPI 3.1, napisano pred kodo, prav tako funkcija za izvoz revizijske sledi.
+Dogodki, ki jih storitev objavlja ali bere, so opisani v AsyncAPI 3.0 (`contracts/asyncapi.yaml`), pravila za
+uporabnike pogodbe pa v `contracts/README.md`. Notranji API-ji (bremenitev in financiranje v trading) imajo svojo
+pogodbo, ločeno od javne.
 
 ## Kako deluje
 
@@ -46,8 +47,11 @@ Notranji API-ji (bremenitev in financiranje v trading) imajo svojo pogodbo, loč
 
 - [tenants/contracts](https://github.com/RSO-ekipa10/tenants/tree/main/contracts),
   [payments/contracts](https://github.com/RSO-ekipa10/payments/tree/main/contracts),
-  [trading/contracts](https://github.com/RSO-ekipa10/trading/tree/main/contracts).
-- Testi pogodb v `tests/` vsake storitve.
+  [trading/contracts](https://github.com/RSO-ekipa10/trading/tree/main/contracts),
+  [audit/contracts](https://github.com/RSO-ekipa10/audit/tree/main/contracts) (tudi pravilo verige zgoščenih vrednosti
+  s primerom, da jo lahko preveri kdorkoli).
+- Testi pogodb v `tests/` vsake storitve; v audit-export testi držijo funkcijo enako njeni pogodbi in vsak klic
+  storitve audit enak kopiji pogodbe te storitve.
 
 ## Omejitve in naslednji koraki
 
