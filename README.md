@@ -8,7 +8,7 @@ Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura,
 
 ## Zahteve
 
-Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 16. 12. 2026.
+Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 17. 12. 2026.
 
 V oblaku še nič ne teče: ✓ pomeni, da del deluje in je preizkušen lokalno (testi, Docker Compose, cevovod na
 GitHubu). V gruči AKS ga preverimo ob prvi namestitvi ([8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md)).
@@ -26,21 +26,21 @@ GitHubu). V gruči AKS ga preverimo ob prvi namestitvi ([8. Namestitev v oblak](
 | 9 | [Zunanji API](porocilo/09-zunanji-api.md) | ne | 4 | ✓ |
 | 10 | [Večnajemništvo](porocilo/10-vecnajemnistvo.md) | ne | 6 | ◐ nivo Kubernetes |
 | 11 | [Preverjanje zdravja](porocilo/11-preverjanje-zdravja.md) | ne | 5 | ✓ |
-| 12 | [Event sourcing in CQRS](porocilo/12-event-sourcing-in-cqrs.md) | ne | 6 | ◐ bralni model |
+| 12 | [Event sourcing in CQRS](porocilo/12-event-sourcing-in-cqrs.md) | ne | 6 | ✓ |
 | 13 | [Izolacija in toleranca napak](porocilo/13-izolacija-in-toleranca-napak.md) | ne | 6 | ✓ |
 | 14 | [Upravljanje s konfiguracijo](porocilo/14-upravljanje-s-konfiguracijo.md) | ne | 5 | ✓ |
 | 15 | [Grafični vmesnik](porocilo/15-graficni-vmesnik.md) | da | 5 | ✓ |
-| 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ◐ začeta |
+| 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ◐ še ne v Azure |
 | 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ○ |
 | 18 | [Event streaming](porocilo/18-event-streaming.md) | ne | 6 | ✓ |
 | 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ◐ še ne v gruči |
-| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ storitve še brez metrik |
+| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ štiri storitve brez metrik, optimizacija |
 | 21 | [Vmesna predstavitev](porocilo/21-vmesna-predstavitev.md) | dodatno | 10 | ○ |
 | 22 | [Terraform](porocilo/22-terraform.md) | dodatno | 3 | ◐ še ne uveljavljen |
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
 | 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
 
-V točkah osnovnih zahtev (100): ✓ 36, ◐ 53, ○ 11. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
+V točkah osnovnih zahtev (100): ✓ 42, ◐ 47, ○ 11. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
 
 ## Zgradba poročila
 
