@@ -24,8 +24,9 @@ Vsaka storitev ima tri ločene sonde, vsaka odgovarja na drugo vprašanje. Chart
 | `/health/ready` | Ali lahko sprejmem promet? | samo lastno bazo (`SELECT 1`); med zaustavitvijo `503 shutting_down` | pod gre iz Service, ne dobi zahtev |
 | `/health/live` | Ali je proces živ? | samo proces, brez odvisnosti | Kubernetes pod znova zažene |
 
-Deli platforme imajo svoje sonde: Keycloak na vratih za upravljanje (`/health/started`, `/health/ready`,
-`/health/live`), spletni vmesnik `/healthz`, PostgreSQL in NATS sonde svojih uradnih slik.
+Deli platforme imajo svoje sonde: Keycloak na vratih za upravljanje 9000 (`/health/started`, `/health/ready`,
+`/health/live`, tam so tudi metrike), ki jih Service ne izpostavi, spletni vmesnik `/healthz`, PostgreSQL in NATS
+sonde svojih uradnih slik.
 
 ## Kako deluje
 
