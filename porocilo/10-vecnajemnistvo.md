@@ -26,12 +26,21 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 - Ob prijavi uporabnik izbere organizacijo. Keycloak v žeton zapiše natanko eno organizacijo in vlogo v njej
   ([24. IAM](24-iam-oauth2-oidc.md)).
 - Vsaka storitev žeton preveri sama, iz njega vzame najemnika in vlogo ter preveri vlogo za vsako končno točko.
+- Vloga v žetonu je stara toliko kot žeton (do 5 minut). Zato tenants na skrbniških poteh organizacije (vabila,
+  seznam članov, sprememba vloge) preveri še trenutno članstvo klicatelja v bazi. Skrbnik, ki so mu vlogo pravkar
+  odvzeli, s starim žetonom ne more ustvariti vabila ali razveljaviti odvzema (`403`). Vabilo in sprememba vloge
+  zakleneta vrstico organizacije, zato vidita odvzem ali ustavitev, potrjeno pred njima.
 - Vir drugega najemnika storitev obravnava kot neobstoječ (`404`), zato nihče ne izve, ali obstaja.
 - Najemnik je v vsakem dogodku (ovojnica in ime subjekta, `chance.<storitev>.<Dogodek>.<id najemnika>`), v vsaki
   vrstici dnevnika (`tenantId`) in v oznaki metrik.
 - Skrbnik platforme lahko organizacijo začasno ustavi. V ustavljeni organizaciji ni mogoče kupovati delnic ali
-  ustvarjati, odpirati, zapirati in razreševati trgov (`403 tenant_suspended`); branje, pologi in dvigi delujejo, da
-  člani lahko kredite dvignejo. Storitve stanje izvejo iz dogodkov `TenantSuspended` in `TenantReactivated`.
+  ustvarjati, odpirati, zapirati in razreševati trgov, tenants pa ne sprejme novih članov (vabilo, deljena povezava)
+  in ne spremeni vlog (`403 tenant_suspended`). Branje, pologi in dvigi delujejo, da člani lahko kredite dvignejo.
+  Storitve stanje izvejo iz dogodkov `TenantSuspended` in `TenantReactivated`.
+- Ustavljena organizacija v Keycloaku ostane omogočena. Keycloak v žeton zapiše samo omogočene organizacije, vsak API
+  pa potrebuje najemnika v žetonu, zato bi onemogočena organizacija članom zaprla tudi branje in dvige. Ustavitev
+  uveljavljajo storitve; tenants v Keycloak zapiše le atributa `displayName` (ime organizacije) in `status` (`active`
+  ali `suspended`), ime in alias organizacije pa ostaneta id najemnika.
 
 **Nivo baze.** Vsaka baza ima shemo `shared` in eno shemo za vsakega najemnika, `tenant_<32 šestnajstiških znakov>`.
 - Shema najemnika nastane, ko storitev prebere `TenantCreated`: v eni transakciji ustvari shemo, tabele in vrstico v
@@ -65,10 +74,19 @@ Za vsak nivo smo primerjali tri modele:
 - **Najemnik samo iz žetona.** Najemnik iz poti ali telesa zahteve bi pomenil, da napadalec zamenja številko in dobi
   tuje podatke. Izjeme imajo vsaka svoj zanesljiv vir: sprejem vabila (najemnik iz kode vabila), webhook ponudnika
   (iz metapodatkov seje po preverjenem podpisu), klici med storitvami (iz zapisa klicatelja).
+- **Trenutno članstvo poleg vloge v žetonu.** Krajši žeton bi okno le zmanjšal, preklic žetonov pa bi vsako zahtevo
+  vezal na Keycloak. Branje ene vrstice v lastni bazi okno zapre tam, kjer je star žeton najbolj nevaren: odstavljen
+  skrbnik ne more vrniti vloge sebi ali drugim in ne deliti vabil. Cena: ena poizvedba več na skrbniških poteh.
+- **Ustavitev v storitvah, ne v Keycloaku.** Onemogočena organizacija v Keycloaku bi bila ena sama nastavitev, a bi
+  članom vzela tudi dvig kreditov. Cena: vsaka storitev ustavitev uveljavi sama, iz dogodka.
 
 ## Dokazi
 
 - Testi dostopa: žeton organizacije A in vir organizacije B dasta `404`.
+- tenants: skrbnik, ki mu je bila vloga odvzeta po izdaji žetona, dobi `403`, skrbnik, ki jo je odvzel, nadaljuje
+  (`tests/web/api.test.ts`); na pravem PostgreSQL vabilo počaka na odvzem, ki drži vrstico organizacije, in je nato
+  zavrnjeno (`tests/integration/postgres.integration.test.ts`); na pravem Keycloaku organizacija ustavljenega
+  najemnika ostane omogočena z atributom `status` `suspended` (`tests/integration/keycloak.integration.test.ts`).
 - Lokalni prikaz z dvema organizacijama (Acme in Globex Labs): vsaka vidi le svoje trge, kredite in člane.
 - V bazi: sheme `tenant_...` z enakimi tabelami in ločenimi podatki.
 
@@ -76,4 +94,6 @@ Za vsak nivo smo primerjali tri modele:
 
 - ResourceQuota in LimitRange za imenski prostor `prod`.
 - NetworkPolicy še ni preizkušena v gruči (zahteva omrežni vtičnik, ki politike uveljavlja).
-- Filtriranje dnevnikov in metrik po najemniku v Grafani ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).
+- Nadzorne plošče Grafane že filtrirajo dnevnike in metrike po najemniku; s podatki dveh organizacij jih pokažemo po
+  prvi namestitvi ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).
+- Atributa `displayName` in `status` organizacije v Keycloaku še ne pokaže nobena prijavna stran.

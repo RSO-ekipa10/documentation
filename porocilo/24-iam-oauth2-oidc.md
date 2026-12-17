@@ -35,8 +35,10 @@ Realm zapre poti, po katerih bi lahko kdo prevzel tuj račun, vsako pravilo pa v
 | `tenants-markets` | zaupni | client credentials | klic tenants → markets ob pridružitvi prek deljene povezave |
 
 **Organizacije in vloge.**
-- Vsaka organizacija Chance je organizacija v Keycloaku (alias je id najemnika) s skupinama `tenant-admin` in
-  `trader`. Uporabnik je lahko član več organizacij.
+- Vsaka organizacija Chance je organizacija v Keycloaku (ime in alias sta id najemnika) s skupinama `tenant-admin` in
+  `trader` ter atributoma `displayName` in `status`. Uporabnik je lahko član več organizacij.
+- Ustavljena organizacija ostane omogočena, sicer je Keycloak ne bi več zapisal v žeton; ustavitev uveljavljajo
+  storitve ([10](10-vecnajemnistvo.md)).
 - Spletni vmesnik ob prijavi zahteva obseg `chance-organization:<alias>`, zato je v žetonu natanko ena organizacija in
   njena skupina. `platform-admin` je vloga realma.
 - O članstvih odloča baza storitve tenants; tenants Keycloak uskladi z ozadnim delavcem, zato nobena uporabnikova
