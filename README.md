@@ -8,7 +8,7 @@ Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura,
 
 ## Zahteve
 
-Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 14. 12. 2026.
+Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 16. 12. 2026.
 
 V oblaku še nič ne teče: ✓ pomeni, da del deluje in je preizkušen lokalno (testi, Docker Compose, cevovod na
 GitHubu). V gruči AKS ga preverimo ob prvi namestitvi ([8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md)).
