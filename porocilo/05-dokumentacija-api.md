@@ -31,6 +31,10 @@ pogodbo, ločeno od javne.
 - **Napake.** Vse storitve vračajo napake kot `application/problem+json` (RFC 9457): `type`, `title`, `status`,
   `detail` in stalno polje `code` (na primer `insufficient_credits`, `market_not_open`), na katerega se lahko zanese
   odjemalec. Napaka validacije našteje napačna polja.
+- **Napake plasti HTTP.** Tudi kar ogrodje zavrne, preden zahteva pride do kode storitve, je problem s svojo kodo in
+  je v pogodbi: v tenants in payments `413 payload_too_large` (telo nad 16 KiB), `415 unsupported_media_type` (telo v
+  obliki, ki je storitev ne bere, na primer obrazec) in `414` za predolg id v poti. Odjemalec tako vse napake bere na
+  en način.
 - **Spletni vmesnik** ima kopije pogodb in iz njih preverja meje vnosov, preden pošlje zahtevo.
 
 ## Analiza

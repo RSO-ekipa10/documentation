@@ -25,7 +25,9 @@ Storitev payments ga uporablja prek enega adapterja, kot bi uporabljala pravega 
 **Polog.**
 1. Uporabnik v spletnem vmesniku vpiše znesek. payments ustvari polog v stanju `pending` in pri ponudniku plačilno
    sejo (`POST /v1/checkout-sessions` z glavo `Idempotency-Key`).
-2. Brskalnik gre na ponudnikovo plačilno stran in uporabnik plača ali zavrne.
+2. Brskalnik gre na ponudnikovo plačilno stran in uporabnik plača ali zavrne. Stran pokaže znesek, metapodatke pod
+   berljivimi oznakami (`depositId` kot "Deposit ID") in koliko časa je seja še odprta ("Closes in 30 minutes"), ne
+   ure, ker ne pozna časovnega pasu kupca. Za sejo, ki ni več odprta, stran vrne `409` s povezavo nazaj v trgovino.
 3. Ponudnik pošlje kratek podpisan webhook. payments preveri podpis, nato sejo prebere nazaj in odloči po stanju, ki
    ga prebere, ne po vsebini webhooka.
 4. Polog postane `succeeded`, payments objavi `DepositSucceeded`, trading kredite pripiše.
@@ -39,6 +41,7 @@ izplačilo spodleti, payments objavi `WithdrawalFailed` in trading kredite vrne 
   času; brez njega odgovori `401`.
 - Webhook nosi glavo `Provider-Signature: t=<čas>,v1=<HMAC-SHA256 nad "<čas>.<telo>">`. payments zavrne webhook z
   napačnim podpisom ali s časom, ki je od zdajšnjega oddaljen več kot 5 minut (zaščita pred ponovnim pošiljanjem).
+  Klic brez telesa se preveri kot prazno telo in dobi `401`, ne napake strežnika.
 - Ključ in skrivnost za podpis sta v Kubernetes Secret, nikoli v vrednostih charta ali v dnevnikih.
 
 ## Analiza
@@ -56,6 +59,8 @@ izplačilo spodleti, payments objavi `WithdrawalFailed` in trading kredite vrne 
 ## Dokazi
 
 - Testi adapterja v payments in testi ponudnika (podpis, idempotentnost, stanja sej in izplačil).
+- Testi plačilne strani v payment-provider (`tests/web/checkout-page.test.ts`) in webhooka v payments
+  (`tests/web/webhook-api.test.ts`, tudi klic brez telesa).
 - Polog in dvig v spletnem vmesniku: plačilna stran ponudnika in vrnitev v denarnico.
 
 ## Omejitve in naslednji koraki
