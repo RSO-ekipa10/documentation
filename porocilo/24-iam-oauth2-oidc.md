@@ -39,6 +39,19 @@ vgrajen, skrivnosti pa so v datoteki le označbe `${...}`, ki jih ob zagonu napo
 - O članstvih odloča baza storitve tenants; tenants Keycloak uskladi z ozadnim delavcem, zato nobena uporabnikova
   zahteva ne čaka na Keycloak.
 
+**Registracija in potrditev naslova.**
+- Kdorkoli se lahko registrira na Keycloakovi strani; odjemalec jo odpre neposredno s parametrom `prompt=create`.
+- Realm zahteva potrditev e-naslova (`verifyEmail`): obrazec za registracijo nima polja za geslo, Keycloak pošlje
+  povezavo na vpisani naslov in šele po njej uporabnik izbere geslo. `email_verified` v žetonu je `true` šele od
+  takrat, storitev tenants pa dovoli ustvariti organizacijo samo uporabniku s potrjenim naslovom.
+- Poštni strežnik je nastavitev: gostitelj, vrata, pošiljatelj, šifriranje in prijava pridejo iz okolja
+  (`SMTP_...`), v datoteki realma so le označbe. Preverjanje realma zavrne zapisanega gostitelja ali prijavo in vsak
+  dodaten ključ (na primer razhroščevalni izpis, ki bi v dnevnik zapisal povezave iz pošte).
+- Zagonski skript zavrne nastavitve, ki bi jih Keycloak ob zagonu sprejel in bi odpovedale šele pri prvem sporočilu:
+  stikalo, ki ni natanko `true` ali `false` (napaka pri tipkanju bi tiho izklopila TLS), neveljavna vrata,
+  pošiljatelj, ki ni goli naslov, prijava brez TLS.
+- Lokalno pošto prestreže Mailpit, zato registracija na razvojnem računalniku ne pošlje ničesar ven.
+
 **Varnostne nastavitve.** TLS za zunanje zahteve, zaščita pred ugibanjem gesel (brute force), gesla vsaj 12 znakov,
 žeton dostopa velja 5 minut, žeton za osvežitev se lahko uporabi enkrat, brez žetonov offline.
 
@@ -62,8 +75,14 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 ## Dokazi
 
 - Testi preverjanja realma v identity in integracijski test, ki zažene pravo sliko in preveri realm.
+- Integracijski test registracije: prek Keycloakovega obrazca registrira novo osebo, v Mailpitu prebere potrditveno
+  sporočilo s povezavo v realm in preveri, da račun do povezave nima ne potrjenega naslova ne gesla.
 - Prijava, preklop organizacije in strani po vlogah v spletnem vmesniku.
 
 ## Omejitve in naslednji koraki
 
-- Pošiljanje e-pošte (potrditev naslova, ponastavitev gesla) zahteva strežnik SMTP v produkciji.
+- Pošiljanje e-pošte zahteva strežnik SMTP v produkciji: brez nastavljenih `SMTP_HOST` in `SMTP_FROM` se Keycloak
+  tam ne zažene. Ponudnik pošte še ni izbran.
+- Spletni vmesnik še nima gumba za registracijo; do takrat vodi do nje povezava na Keycloakovi prijavni strani.
+- Ponastavitev gesla po pošti in prijava z Googlom še nista vključeni.
+- Potrditveno sporočilo ima Keycloakovo privzeto besedilo, brez opozorila za osebo, ki se ni registrirala sama.
