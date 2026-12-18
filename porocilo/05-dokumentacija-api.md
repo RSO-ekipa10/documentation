@@ -30,11 +30,16 @@ pogodbo, ločeno od javne.
   ustreza shemi. Sprememba API-ja brez spremembe pogodbe zato ne gre skozi cevovod.
 - **Napake.** Vse storitve vračajo napake kot `application/problem+json` (RFC 9457): `type`, `title`, `status`,
   `detail` in stalno polje `code` (na primer `insufficient_credits`, `market_not_open`), na katerega se lahko zanese
-  odjemalec. Napaka validacije našteje napačna polja.
+  odjemalec. Napaka validacije našteje napačna polja. Koda loči tudi odgovore z istim statusom: `503` pridružitve prek
+  deljene povezave pove, ali ni dosegljiva storitev markets (`market_service_unavailable`) ali Keycloak
+  (`identity_provider_unavailable`).
 - **Napake plasti HTTP.** Tudi kar ogrodje zavrne, preden zahteva pride do kode storitve, je problem s svojo kodo in
   je v pogodbi: v tenants in payments `413 payload_too_large` (telo nad 16 KiB), `415 unsupported_media_type` (telo v
   obliki, ki je storitev ne bere, na primer obrazec) in `414` za predolg id v poti. Odjemalec tako vse napake bere na
   en način.
+- **Odgovori prehoda.** 401 in 403 preverjanja žetona, 403 zaprtih poti, 429 omejevanja in 504 časovne omejitve
+  vrneta Traefik in oauth2-proxy brez telesa RFC 9457; odjemalec jih loči po statusu. Odgovor vsake odprte poti
+  objavi njeno omejitev v glavi `RateLimit-Policy` ([23](23-api-gateway.md)).
 - **Spletni vmesnik** ima kopije pogodb in iz njih preverja meje vnosov, preden pošlje zahtevo.
 
 ## Analiza
@@ -55,7 +60,8 @@ pogodbo, ločeno od javne.
   [audit/contracts](https://github.com/RSO-ekipa10/audit/tree/main/contracts) (tudi pravilo verige zgoščenih vrednosti
   s primerom, da jo lahko preveri kdorkoli).
 - Testi pogodb v `tests/` vsake storitve; v audit-export testi držijo funkcijo enako njeni pogodbi in vsak klic
-  storitve audit enak kopiji pogodbe te storitve.
+  storitve audit enak kopiji pogodbe te storitve. Funkcija vnose, ki jih prebere, preveri proti tej pogodbi tudi med
+  delovanjem ([16](16-serverless-funkcija.md)).
 
 ## Omejitve in naslednji koraki
 

@@ -36,8 +36,20 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
 - **Skrivnosti.** Organizacijska skrivnost `<STORITEV>_ENV` postane Kubernetes Secret `<storitev>-env`. Zgoščena
   vrednost skrivnosti je v anotaciji poda, zato se podi znova zaženejo točno takrat, ko se nastavitev spremeni.
   Pravila za charte od različice `v1.6.0` zahtevajo, da storitev ta Secret priklopi kot datoteke (ena na ključ, samo
-  za branje) in jih prebere pred spremenljivkami okolja, da skrivnost ni v okolju procesa. Charti storitev danes še
-  uporabljajo `envFrom`; na datoteke preidejo s svojimi naslednjimi spremembami.
+  za branje) in jih prebere pred spremenljivkami okolja, da skrivnost ni v okolju procesa. oauth2-proxy v chartu
+  prehoda svoji skrivnosti že bere kot datoteke; charti storitev še uporabljajo `envFrom` in na datoteke preidejo s
+  svojimi naslednjimi spremembami.
+- **Vrednosti iz organizacije.** Vrednosti, ki ne smejo biti zapisane v javnem repozitoriju, workflow sprejme kot
+  vrstice `KLJUČ=vrednost`: `host-values` iz javnega gostitelja `PUBLIC_HOST` ([14](14-upravljanje-s-konfiguracijo.md)),
+  `set-values` iz organizacijskih spremenljivk in `secret-values` iz organizacijskih skrivnosti. Vrednost skrivnosti
+  je v dnevniku zamaskirana in gre v Helm kot datoteka, prazna pa ustavi namestitev. Pull request, ki skrivnosti ne
+  vidi, samo opozori.
+- **Predpogoji v gruči.** Repozitorij lahko našteje dele drugih proizvajalcev, ki jih njegov chart potrebuje:
+  datoteke manifestov (naslov in sha256) in charte (izdaja, imenski prostor, repozitorij, chart, različica, sha256
+  arhiva, datoteka vrednosti). Prehod tako namesti CRD-je Gateway API v1.6.3, nato cert-manager v1.21.3 in Traefik
+  (chart 42.3.1), vsakega šele po uspehu prejšnjega, in na koncu svoj chart. CRD-je Traefika uveljavi pred vsako
+  izdajo, ker jih Helm namesti le enkrat in jih nikoli ne posodobi. Pull request iste datoteke prenese, preveri njihov
+  sha256 in jih preveri proti shemam, zato napačen pin pade pred združitvijo.
 - **Zakaj namestitev ni uspela.** Če nadgradnja s Helmom ali preizkus po namestitvi ne uspe, korak pred povrnitvijo
   izpiše pode te izdaje z njihovimi zadnjimi dogodki, dogodke `FailedScheduling` v imenskem prostoru in za vsako
   vozlišče, koliko virov ponuja in koliko jih podi zahtevajo. Najpogostejši vzrok, vozlišče brez prostora, je tako
@@ -59,17 +71,26 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
   števila potegov z deljenih naslovov.
 - **Pokritost 80 % kot pogoj.** Prag je v nastavitvah testov vsake storitve, zato ga cevovod uveljavi brez posebne
   logike.
+- **Predpogoji prek cevovoda** namesto ročne namestitve: CRD-ji in cert-manager so skupni vsej gruči, a jih namesti
+  samo cevovod prehoda, ki jih potrebuje. Drug repozitorij, ki bi jih navedel še enkrat, bi jih ob vsaki namestitvi
+  spreminjal sem in tja. Pin s sha256 ustavi zagon, če se je datoteka izdaje premaknila ali je bil chart objavljen
+  znova. Cena: Dependabot teh pinov ne vidi, zato novo različico in njen sha256 zamenjamo ročno; korak "Same Traefik
+  version as the deploy" ustavi gradnjo, če preverjena in nameščena različica Traefika nista enaki.
 
 ## Dokazi
 
 - Zagoni cevovoda, na primer [tenants/actions](https://github.com/RSO-ekipa10/tenants/actions): `pipeline / test`
   in `pipeline / build` uspešna, `pipeline / deploy` preskočen.
 - Slike na Docker Hub z oznako `sha-<commit>`.
+- gateway: `pipeline / test` v vsakem pull requestu prenese CRD-je Gateway API, cert-manager in Traefik, preveri
+  njihove sha256 in jih preveri proti shemam; `chart-rules / test` preveri, da je različica Traefika enaka v obeh
+  workflowih.
 
 ## Omejitve in naslednji koraki
 
 - Opravilo `deploy` čaka na prvi `terraform apply` (identiteta za prijavo v Azure in spremenljivke organizacije) in
-  na delujočo gručo ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
+  na delujočo gručo ([8. Namestitev v oblak](08-namestitev-v-oblak.md)). Prehod pred tem potrebuje še imenski prostor
+  `gateway`, spremenljivko `PUBLIC_HOST` ter skrivnosti `ACME_EMAIL` in `GATEWAY_ENV`.
 - Ob prvi namestitvi: izmeriti čas od pusha do delujoče storitve in pogostost namestitev.
 - Diagnostični korak je preverjen z orodjem actionlint in na vzorcu izpisa vozlišč; v gruči ga bo prvič pokazala
   prva neuspela namestitev.

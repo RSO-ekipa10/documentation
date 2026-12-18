@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ metrike v štirih storitvah in Keycloaku, optimizacija še ne |
+| ne | 6 | ◐ metrike v štirih storitvah, Keycloaku in prehodu, optimizacija še ne |
 
 ## Zahteva
 
@@ -11,7 +11,7 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Prometheus, Grafana ali podobno | ✓ | Prometheus in Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
-| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v tenants, payments, payment-provider in audit, bazen povezav, Keycloak; markets, trading, market-data in market-maker še brez `/metrics` |
+| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v tenants, payments, payment-provider in audit, bazen povezav, Keycloak, prehod Traefik; markets, trading, market-data in market-maker še brez `/metrics` |
 | Uporaba metrik za optimizacijo | ○ | postopek je opisan, meritev po prvi namestitvi |
 
 ## Kaj smo naredili
@@ -22,7 +22,7 @@ kot 5 % napak 5xx.
 
 Storitve tenants, payments, payment-provider in audit štejejo in merijo vsako zahtevo, na katero odgovorijo, z istim
 modulom (`src/adapters/metrics/metrics.ts`, prom-client 15), zato so imena, oznake in vrata povsod enaka in ena
-nadzorna plošča bere vse. Keycloak izpostavi svoje metrike.
+nadzorna plošča bere vse. Keycloak in prehod Traefik izpostavita svoje metrike.
 
 ## Kako deluje
 
@@ -54,6 +54,10 @@ nadzorna plošča bere vse. Keycloak izpostavi svoje metrike.
 - **Keycloak** streže `/metrics` na vratih za upravljanje 9000, ob sondah zdravja, s svojimi imeni (Micrometer, na
   primer `http_server_requests_seconds`) in s histogrami trajanja zahtev. Vrata HTTP 8080 na `/metrics` odgovorijo
   `404`.
+- **Traefik** streže svoje nize (`traefik_*`: po vstopni točki, po storitvi v ozadju, proces) na lastni vstopni točki
+  `metrics`, vrata 9464 kot pri storitvah. Vstopna točka ni `web` ne `websecure` in je ni v Service LoadBalancer.
+  Zajemi ne gredo v dnevnik dostopa in v števce vstopne točke, sicer bi šteli kot promet. Anotacije za odkrivanje na
+  pod zapiše uradni chart Traefika iz te vstopne točke, zato jih vrednosti ne ponovijo.
 - **Odkrivanje.** Prometheus zajame vsak pod z anotacijami `prometheus.io/scrape`, `prometheus.io/port` in
   `prometheus.io/path`; ničesar ni treba registrirati, oznaka `service` je ime charta. V chartu storitve vrednost
   `metrics.port` postane `METRICS_PORT`, vrata zabojnika `metrics` in anotacija. Service teh vrat nima, izris pa se
@@ -72,8 +76,8 @@ nadzorna plošča bere vse. Keycloak izpostavi svoje metrike.
   čakanje na povezavo od počasne poizvedbe in povedo, ali pomaga večji bazen.
 - **Isti modul v vsakem repozitoriju** namesto skupne knjižnice: storitve ostanejo neodvisne, testi vsake storitve pa
   preverijo imena in oznake. Cena: popravek modula je treba prenesti v vse repozitorije.
-- **Keycloakove metrike take, kot so.** Keycloak jih ima vgrajene, zato ga ni treba ovijati. Cena: imena so druga,
-  zato ga plošči RED storitev ne pokažeta.
+- **Keycloakove in Traefikove metrike take, kot so.** Oba jih imata vgrajene, zato ju ni treba ovijati. Cena: imena so
+  druga, zato ju plošči RED storitev ne pokažeta. Od Traefika vzamemo le vrata in odkrivanje po dogovoru platforme.
 - **En strežnik Prometheus** brez operatorja (Prometheus Operator) in brez dolgoročne hrambe: zadošča za eno gručo in
   porabi manj pomnilnika. Cena: brez visoke razpoložljivosti nadzora.
 - **Optimizacija.** Postopek: obremenitev z orodjem k6 pred in po spremembi (na primer 20 zahtev na sekundo, 10 minut,
@@ -91,11 +95,15 @@ nadzorna plošča bere vse. Keycloak izpostavi svoje metrike.
 - identity: integracijski test na pravem Keycloaku preveri metrike s histogrami na vratih za upravljanje in nikjer
   drugje; `tests/realm.test.ts` preveri, da so vgrajene v sliko, da ima pod anotacije, da jih NetworkPolicy spusti iz
   `monitoring` in da jih Service nima.
+- gateway: test odstopanj (`tests/drift/chart-and-local.test.ts`) preveri vstopno točko `metrics` na vratih 9464, ki je
+  LoadBalancer ne izpostavi in ki ne šteje lastnih zajemov, in da vrednosti ne ponovijo anotacij za odkrivanje.
 
 ## Omejitve in naslednji koraki
 
 1. `/metrics` v markets, trading, market-data in market-maker.
-2. Plošča za Keycloak, bazen povezav in ustvarjanje organizacij: plošči RED bereta samo `http_requests_total` in
-   `http_request_duration_seconds`.
+2. Plošča za Keycloak, Traefik, bazen povezav in ustvarjanje organizacij: plošči RED bereta samo
+   `http_requests_total` in `http_request_duration_seconds`.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše.
 4. Namestitev v gručo, obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež napak).
+5. Podov Traefika ne izbere nobena NetworkPolicy, zato do vrat 9464 pride vsak pod v gruči. Politika zanje bi morala
+   spustiti `web` in `websecure` od povsod in 9464 iz `monitoring`.

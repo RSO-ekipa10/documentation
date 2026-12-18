@@ -47,14 +47,23 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   tenants, payments in audit, strani za vrnitev s plačila v payments, Keycloakova `KC_HOSTNAME` in `CHANCE_WEB_URL`),
   so v `values-prod.yaml` namenoma prazne. Cevovod jih izpolni iz organizacijske spremenljivke `PUBLIC_HOST`: `ci-cd.yml`
   storitve jih našteje kot predloge (`env.AUTH_ISSUER=https://{host}/realms/chance`). Pull request z njimi preveri tudi
-  produkcijske vrednosti charta, kjer spremenljivka ni vidna, pa z nadomestnim gostiteljem `public-host.invalid`. Izdaja brez njih se ne zažene, namesto
-  da bi vsak žeton zavrnila z 401 ali izdajala žetone in preusmeritve za localhost.
+  produkcijske vrednosti charta, kjer spremenljivka ni vidna, pa z nadomestnim gostiteljem `public-host.invalid`.
+  Izdaja brez njih se ne zažene, namesto da bi vsak žeton zavrnila z 401 ali izdajala žetone in preusmeritve za
+  localhost. Prehod iz iste spremenljivke dobi `hostname` (poslušalec, poti, certifikat in izdajatelj žetonov).
+- **Kontakt ACME iz skrivnosti.** Kontaktni naslov računa Let's Encrypt prehod dobi iz organizacijske skrivnosti
+  `ACME_EMAIL` prek vhoda `secret-values` ([6](06-cevovod-ci-cd.md)): v javnem repozitoriju in v dnevnikih zagonov ga
+  ni, prazen pa ustavi namestitev.
+- **Skrivnosti prehoda kot datoteke.** oauth2-proxy Secret `gateway-env` priklopi kot datoteke v `/run/secrets/app`
+  (ena na ključ, samo za branje), njegova ConfigMap pa navede le poti (`OAUTH2_PROXY_CLIENT_SECRET_FILE`,
+  `OAUTH2_PROXY_COOKIE_SECRET_FILE`). Skrivnosti tako niso v okolju procesa, kjer bi jih pokazal `kubectl describe`
+  in podedovali podprocesi. Brez Secreta pod čaka, namesto da bi se zagnal brez skrivnosti.
 - **Ena nastavitev za tok in izhodno tabelo.** `STREAM_MAX_AGE_DAYS` (privzeto 30 dni) je hkrati starost, do katere
   tok obdrži sporočilo, in čas, ko izhodna tabela obdrži objavljeno vrstico. Storitev tok nastavi ob povezavi, zato
   spremenjeno vrednost prevzame tudi obstoječi tok. Vse storitve, ki objavljajo, imajo isto vrednost, zato storitev,
   nameščena pozneje, še najde starejše dogodke, predvsem `TenantCreated`.
 - **Časovne omejitve klicev so nastavitve.** tenants ima `KEYCLOAK_TIMEOUT_MS` in `MARKETS_TIMEOUT_MS` (privzeto 3 s,
-  od 100 ms do 60 s) za en poskus klica ([13](13-izolacija-in-toleranca-napak.md)). Vrata metrik `METRICS_PORT`
+  od 100 ms do 60 s) za en poskus klica ([13](13-izolacija-in-toleranca-napak.md)). `MARKETS_TIMEOUT_MS` velja samo
+  za vprašanje storitvi markets; žeton storitve zanj tenants dobi prej, pod `KEYCLOAK_TIMEOUT_MS`. Vrata metrik `METRICS_PORT`
   (privzeto 9464) ne smejo biti enaka vratom API-ja; chart se z enakimi vrati ne izriše.
 
 ## Analiza
@@ -90,8 +99,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration).
 - Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro).
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
-  nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, manjkajoč odjemalec
-  Google).
+  nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
+  ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.
 
 ## Omejitve in naslednji koraki
 

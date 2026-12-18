@@ -37,6 +37,14 @@ funkcija   --GET /v1/audit?...&limit=100&cursor=...  isti žeton, X-Correlation-
   privzeto 50 000). Vsaka stran ima časovno omejitev, ponovni poskus z naraščajočim čakanjem samo ob napaki omrežja,
   časovni omejitvi in odgovorih `502`, `503`, `504`, spoštuje `Retry-After` in gre skozi odklopnik, skupen vsem
   izvozom instance. Preusmeritev ne sledi, ker bi žeton nesla na drug naslov.
+- **Odgovor o eni organizaciji.** `503 tenant_not_ready` pomeni, da dnevnik organizacije še ne obstaja, ne da audit
+  ne deluje. Izvoz ga ne ponovi in ga ne šteje v odklopnik, ampak takoj vrne `503 upstream_unavailable` z
+  `Retry-After` storitve audit, namesto da bi instanco držal med čakanjem. `503` storitve same
+  (`identity_provider_unavailable` ali odgovor prehoda brez problema) je izpad in šteje.
+- **Vsak vnos proti pogodbi.** Vsak vnos vsake strani mora imeti polja, ki jih pogodba storitve audit zahteva, v
+  pravih vrstah (`seq` celo število od 1, časi v obliki date-time, zgoščeni vrednosti 64 šestnajstiških znakov, `actor`,
+  `correlationId` in `causationId` besedilo ali null, `payload` prisoten). En pokvarjen vnos konča izvoz z
+  `502 upstream_bad_response`, namesto da bi postal vrstica praznih celic v datoteki z odgovorom `200`.
 - **Datoteka.** CSV po RFC 4180 (z zaščito pred formulami v preglednicah) ali JSON Lines, z vsemi polji vnosa, tudi
   `prevHash` in `hash`. Ime je `audit-<organizacija>-<datum>.<format>`; organizacija se iz žetona prebere šele, ko ga
   je audit sprejel, in samo za ime datoteke.
@@ -54,6 +62,9 @@ funkcija   --GET /v1/audit?...&limit=100&cursor=...  isti žeton, X-Correlation-
   Functions, s pravima objektoma `HttpRequest` in `InvocationContext` iz knjižnice `@azure/functions`. `npm run load`
   (autocannon) pošilja hkratne izvoze in izpiše odgovore po statusu ter zakasnitve (p50, p97,5, p99); cilj zunaj
   lokalnega računalnika zavrne, ker vsak izvoz v Azure stane.
+- **Paket.** Za objavo ostanejo le prevedena koda, `host.json`, `package.json` z zaklenjenimi različicami in
+  produkcijske odvisnosti: pred objavo `npm prune --omit=dev`, `.funcignore` pa izpusti izvorno kodo, teste, pogodbe in
+  lokalne nastavitve. Vzorci v `.funcignore` se začnejo s `/`, da se ne ujemajo z datotekami v `node_modules`.
 
 ## Analiza
 
@@ -72,15 +83,21 @@ funkcija   --GET /v1/audit?...&limit=100&cursor=...  isti žeton, X-Correlation-
   datoteka, odrezana na meji vrstice, bi bila videti cela. Cena je pomnilnik: 50 000 vrstic je nekaj deset MB, kar
   instanca s 512 MB ali več zmore, in prav za to je zgornja meja.
 - **Odklopnik skupen vsem izvozom instance.** Ko audit ne odgovarja, novi izvozi takoj dobijo `503` z `Retry-After`,
-  namesto da bi vsak čakal na ponovne poskuse. Napake klicatelja (napačen filter, manjkajoča vloga) in pretečen rok
-  izvoza ga ne odprejo, ker ni kriv audit, odklopnik pa je skupen izvozom drugih organizacij.
+  namesto da bi vsak čakal na ponovne poskuse. Napake klicatelja (napačen filter, manjkajoča vloga), `503` o eni
+  organizaciji in pretečen rok izvoza ga ne odprejo, ker ni kriv audit, odklopnik pa je skupen izvozom drugih
+  organizacij.
+- **Preverjanje vnosov med delovanjem**, ne le v testih: pogodba storitve audit se lahko spremeni ločeno od funkcije.
+  Datoteka z vrsticami praznih celic bi bila videti cela in pravilna. Cena: pregled vsakega vnosa pri vsakem izvozu
+  in pravila, ki jih je treba ob spremembi pogodbe storitve audit popraviti skupaj s kopijo pogodbe.
 
 ## Dokazi
 
 - Testi v `tests/` repozitorija audit-export: poizvedba, branje po straneh, ponovni poskusi in odklopnik, pisanje CSV
   in JSON Lines, ime datoteke, celoten izvoz in prilagoditev za gostitelja (`tests/handler.test.ts`). Lažna storitev
   audit vsako zahtevo funkcije in vsak svoj odgovor preveri proti kopiji pogodbe storitve audit, `tests/contract.test.ts`
-  pa odgovore funkcije proti njeni pogodbi `contracts/openapi.yaml`.
+  pa odgovore funkcije proti njeni pogodbi `contracts/openapi.yaml`. `tests/upstream.test.ts` preveri, da se
+  `503 tenant_not_ready` vpraša enkrat in odklopnika ne odpre za druge organizacije, ter da se preveri vsak vnos
+  strani, ne le prvi.
 - Skozi lokalnega gostitelja: `401` brez žetona (navzgor ne gre nič), `400` za `limit=5`, `502 upstream_unreachable`
   po ponovnih poskusih, ko audit ni dosegljiv.
 - `npm run load` proti lokalnemu gostitelju in nadomestni storitvi audit: pokaže le, da skript deluje, ne zmogljivosti
@@ -98,4 +115,5 @@ funkcija   --GET /v1/audit?...&limit=100&cursor=...  isti žeton, X-Correlation-
    se vidi šele na nameščeni aplikaciji.
 4. Izvoz od konca do konca proti zagnani storitvi audit še ni bil narejen; z orodjem Azure Functions Core Tools
    funkcija še ni tekla.
-5. Gumb za izvoz na strani revizijske sledi v spletnem vmesniku.
+5. Gumb za izvoz na strani revizijske sledi spletnega vmesnika ([15](15-graficni-vmesnik.md)) je narejen in pokliče
+   funkcijo, ko je njen naslov nastavljen; skupaj z nameščeno funkcijo še ni bil preizkušen.

@@ -21,7 +21,8 @@ Keycloak z realmom `chance`, ki se ob prvem zagonu uvozi iz datoteke `realm/chan
 vgrajen, skrivnosti pa so v datoteki le označbe `${...}`, ki jih ob zagonu napolni okolje.
 
 Uporabnik se prijavi z geslom ali z Googlom, se registrira sam s potrditvijo naslova in si geslo ponastavi po pošti.
-Realm zapre poti, po katerih bi lahko kdo prevzel tuj račun, vsako pravilo pa varuje preverjanje realma s testi.
+Prijava vpraša za geslo, preden pokaže katerokoli organizacijo, prijavna stran pa organizacije pokaže z njihovimi
+imeni. Realm zapre poti, po katerih bi lahko kdo prevzel tuj račun, vsako pravilo pa varuje preverjanje realma s testi.
 
 ## Kako deluje
 
@@ -39,13 +40,35 @@ Realm zapre poti, po katerih bi lahko kdo prevzel tuj račun, vsako pravilo pa v
   `trader` ter atributoma `displayName` in `status`. Uporabnik je lahko član več organizacij.
 - Ustavljena organizacija ostane omogočena, sicer je Keycloak ne bi več zapisal v žeton; ustavitev uveljavljajo
   storitve ([10](10-vecnajemnistvo.md)).
-- Spletni vmesnik ob prijavi zahteva obseg `chance-organization:<alias>`, zato je v žetonu natanko ena organizacija in
-  njena skupina. `platform-admin` je vloga realma.
+- V žetonu je največ ena organizacija in njena skupina. Odjemalec zahteva obseg `chance-organization` (Keycloak
+  vpraša, katero) ali `chance-organization:<alias>` (natanko to, brez strani). `platform-admin` je vloga realma.
 - O članstvih odloča baza storitve tenants; tenants Keycloak uskladi z ozadnim delavcem, zato nobena uporabnikova
   zahteva ne čaka na Keycloak.
 
+**Prijava v brskalniku.** Realm ima svoj tok prijave `chance browser`: piškotek seje, ponudnik (Google) ali uporabniško
+ime in geslo na eni strani, nato enkratna koda uporabnika, ki jo ima.
+- Keycloakov privzeti tok z vklopljenimi organizacijami najprej vpraša samo za uporabniško ime. Naslednja stran
+  pokaže organizacije tega uporabnika, povezavo za registracijo pa le pri imenu, ki ga nihče nima. Kdorkoli bi tako
+  brez gesla izvedel, ali račun obstaja in v katerih organizacijah je.
+- V `chance browser` dobi vsako ime enake strani, dokler geslo ni pravilno. Izbira organizacije teče samo v seji, ki je
+  že prijavljena: pogoj je vloga realma `default-roles-chance`, ki jo Keycloak da vsakemu uporabniku, ki ga ustvari,
+  uvoženemu skrbniku platforme pa datoteka realma.
+- Keycloak 26.8.2 organizacije ne zna vprašati v isti prijavi kot gesla. Član ene organizacije jo dobi že v prvem
+  žetonu, prvi žeton člana več organizacij pa nima nobene. Spletni vmesnik se zato v isti seji prijavi še enkrat in
+  Keycloak pokaže izbirnik organizacij brez gesla.
+
+**Tema prijavne strani.** Tema `chance` je Keycloakova `keycloak.v2` z eno lastno predlogo, izbirnikom organizacij.
+- Organizacijo pokaže z atributom `displayName`, ki ga zapiše tenants, brez njega pa z id najemnika. Ime in alias
+  organizacije v Keycloaku ostaneta id najemnika, ker po njem iščejo storitve in ga nosi žeton.
+- Organizacijo z atributom `status` `suspended` označi z *(suspended)*. Ostane izbirna, ker člani v njej še berejo in
+  dvigujejo kredite ([10](10-vecnajemnistvo.md)).
+- Ime organizacije je vnos uporabnika, zato ga predloga izpiše ubežano (escaped).
+- Tema je v sliki. Stisnjene kopije njenih slogov Keycloak med delom zapiše v svojo mapo tmp, ki je v zabojniku z
+  datotečnim sistemom samo za branje zapisljiv začasen nosilec (tmpfs v Docker Compose, `emptyDir` v chartu).
+
 **Registracija in potrditev naslova.**
-- Kdorkoli se lahko registrira na Keycloakovi strani; odjemalec jo odpre neposredno s parametrom `prompt=create`.
+- Kdorkoli se lahko registrira na Keycloakovi strani; odjemalec jo odpre neposredno s parametrom `prompt=create`,
+  spletni vmesnik z gumbom *Create account* na svoji strani za prijavo ([15](15-graficni-vmesnik.md)).
 - Realm zahteva potrditev e-naslova (`verifyEmail`): obrazec za registracijo nima polja za geslo, Keycloak pošlje
   povezavo na vpisani naslov in šele po njej uporabnik izbere geslo. `email_verified` v žetonu je `true` šele od
   takrat, storitev tenants pa dovoli ustvariti organizacijo samo uporabniku s potrjenim naslovom.
@@ -67,7 +90,16 @@ zahteva ponastavitev, dokler je registracija odprta, in zavrne vsak drug tok za 
 `PLATFORM_ADMIN_EMAIL` (uvožen kot potrjen), ime in začasno geslo. Prva prijava zahteva samo novo geslo, zato deluje
 tudi brez poštnega strežnika. Naslov je osebni podatek, zato je v organizacijski skrivnosti `IDENTITY_ENV`, ne v
 vrednostih charta. Ker ga nobena pošta ne preveri, ga preveri zagonski skript, preverjanje realma pa zavrne manjkajoč
-ali zapisan naslov, nepotrjen naslov in prazno ime.
+ali zapisan naslov, nepotrjen naslov in prazno ime. Uporabniško ime ne sme vsebovati `@`: profil uporabnika to
+prepove vsem imenom, uvoz pa profila ne uporabi, zato isto pravilo preverita zagonski skript in shema vrednosti
+charta. Prijava sprejme tudi naslov, zato bi naslov kot ime skrbnika veljal za zaseden in lastniku tega naslova bi
+Keycloak registracijo zavrnil.
+
+**Realm, ki že obstaja.** Datoteka realma se uvozi samo ob prvem zagonu. Za realm, uvožen pred novimi nastavitvami,
+README repozitorija našteje ročne korake v skrbniški konzoli in ukaze skrbniškega orodja: tok `chance browser`, tema
+`chance`, vrstni red zahtevanih dejanj (`VERIFY_EMAIL` s prioriteto 50 pred `UPDATE_PASSWORD` s 57, da brskalnik, ki
+se je registriral, ne izbere gesla pred povezavo iz pošte), življenjske dobe in ena sekunda povezave za spremembo
+naslova.
 
 **Prijava z Googlom (identity brokering).**
 - Ponudnik identitete `google` (Keycloakov ponudnik za Google) doda na prijavno stran povezavo *Google*. Odjemalec pri
@@ -122,6 +154,12 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 - **Brez samopostrežne spremembe naslova.** Naslov je identiteta: po njem Keycloak poveže Google, tenants po potrditvi
   naslova dovoli ustvariti organizacijo. Keycloakova sprememba naslova prestavi račun na nov naslov za kogarkoli, ki
   odpre povezavo. Cena: naslov spremeni skrbnik na prošnjo.
+- **Geslo pred organizacijo.** Keycloakov privzeti tok bi vsakomur, ki vpiše tuje uporabniško ime, pokazal, ali račun
+  obstaja in v katerih organizacijah je. Lasten tok to skrije, stane pa en obisk Keycloaka več: član več organizacij
+  ob prijavi organizacijo izbere v drugem koraku, ki gesla ne zahteva.
+- **Ena lastna predloga namesto cele teme.** Tema podeduje vse ostale strani Keycloaka, zato jih posodobitev Keycloaka
+  popravi brez nas. Berljivega imena nismo zapisali v ime organizacije v Keycloaku, ker storitve organizacijo iščejo po
+  id najemnika. Cena: predlogo je treba ob novi različici Keycloaka primerjati z izvirno.
 - **Ime iz Googlovega id**, ne iz imena ali naslova osebe: ime, ki ga je mogoče uganiti, bi lahko kdo zasedel vnaprej
   in prvo prijavo z Googlom preusmeril k svojemu računu.
 - **Pravila v preverjanju realma, ne samo v datoteki.** Vsaka nastavitev zaščite je pravilo s testom, ki brez nje
@@ -132,7 +170,16 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 - Testi preverjanja realma v identity (`tests/realm.test.ts`): datoteko realma spreminjajo po eno nastavitev naenkrat
   in pričakujejo, da preverjanje imenuje napako (izklopljena ponastavitev, drug ponudnik, tok prve prijave s pregledom
   profila, brez gesla ali enkratne kode, izklopljen `UPDATE_EMAIL`, daljša življenjska doba, `@` v uporabniškem imenu,
-  potrditveno sporočilo brez opozorila ...).
+  potrditveno sporočilo brez opozorila, prijava, ki vpraša samo za uporabniško ime ali za organizacijo uporabnika, ki
+  ga še ne pozna ...). Zagonski skript zavrne `@` v imenu skrbnika platforme, poseben test pa drži vzorec skripta in
+  sheme charta enak vzorcu profila uporabnika.
+- Integracijski testi prijave v brskalniku na pravem Keycloaku: prijavna stran ima uporabniško ime, geslo, Google,
+  registracijo in ponastavitev gesla; član dveh organizacij in ime, ki ga nihče nima, dobita enake strani, dokler geslo
+  ni pravilno; prvi žeton člana ene organizacije jo vsebuje, člana več organizacij nobene, njegova seja pa nato dobi
+  izbirnik brez gesla, žeton izbrane organizacije, isto organizacijo po osvežitvi in drugo organizacijo po imenu brez
+  strani; uporabnika z enkratno kodo vpraša zanjo po geslu.
+- Izbirnik teme, prebran tak, kot ga Keycloak streže: ime z `&` in `<` je ubežano, ustavljena organizacija je
+  označena in člana vseeno prijavi, organizacija brez atributov pokaže id najemnika.
 - Integracijski test registracije: prek Keycloakovega obrazca registrira novo osebo, v Mailpitu prebere potrditveno
   sporočilo s povezavo v realm in preveri, da račun do povezave nima ne potrjenega naslova ne gesla; povezava, odprta
   v drugem brskalniku, da geslo temu brskalniku.
@@ -141,7 +188,7 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
   ustvari potrjen račun z imenom po id ponudnika. Prijava z naslovom obstoječega računa se ustavi pri *Account already
   exists*, zavrne napačno geslo, od računa z enkratno kodo zahteva kodo in poveže šele nato. Zahteva za drug naslov ne
   spremeni ničesar.
-- Prijava, preklop organizacije in strani po vlogah v spletnem vmesniku.
+- Prijava, registracija, preklop organizacije in strani po vlogah v spletnem vmesniku ([15](15-graficni-vmesnik.md)).
 
 ## Omejitve in naslednji koraki
 
@@ -150,9 +197,10 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 - Odjemalec pri Googlu se ustvari ob namestitvi. Dokler `GOOGLE_CLIENT_ID` ni v produkcijskih vrednostih in
   `GOOGLE_CLIENT_SECRET` v `IDENTITY_ENV`, se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
   nadomestnega odjemalca ne pozna.
-- Spletni vmesnik še nima gumba za registracijo; do takrat vodi do nje povezava na Keycloakovi prijavni strani.
 - Kar ostane odprto: kdor pozna geslo računa ali bere njegov poštni predal (ponastavitev), ima račun, pri skrbniku
   platforme tudi povezavo z Googlom. Na strani za geslo obstoječega računa lahko oseba vpiše drugo uporabniško ime in
   tako Google poveže z drugim računom, katerega geslo pozna. Prijavljen uporabnik lahko v konzoli računa poveže in
   odstrani ponudnike.
 - Začasno geslo skrbnika platforme je skrivnost namestitve do prve prijave.
+- Realm, uvožen pred temi nastavitvami, jih dobi samo z ročnimi koraki iz README; preverjanje realma bere le
+  datoteko, ne realma v Keycloaku.

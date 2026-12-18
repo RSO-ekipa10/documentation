@@ -19,7 +19,7 @@ Uporabite Helm Charts za upravljanje namestitev Kubernetes.
 Vsaka storitev in vsak del platforme ima svoj chart. Chart storitve ustvari Deployment, Service, ConfigMap,
 NetworkPolicy in preizkus `helm test`, ki pokliče sondo zdravja. Deli platforme okrog uradnih chartov dodajo svoje
 nastavitve: broker okrog uradnega charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus in Grafana,
-gateway ob chartu Traefik.
+gateway ob chartih Traefik in cert-manager, ki ju z vrednostmi iz repozitorija namesti cevovod.
 
 ## Kako deluje
 
@@ -33,6 +33,10 @@ gateway ob chartu Traefik.
   sliko, ki jo je pravkar zgradil.
 - **Viri.** Vsak zabojnik ima zahtevo (request) za CPU in pomnilnik ter omejitev pomnilnika; omejitve CPU ni, ker bi
   samo upočasnjevala.
+- **Replike in prekinitve.** Chart prehoda v produkciji zažene dve repliki oauth2-proxy in takrat doda
+  PodDisruptionBudget (`minAvailable: 1`) ter posodablja brez dodatnega poda (`maxSurge: 0`, `maxUnavailable: 1`); z
+  eno repliko najprej zažene novi pod. Traefik dobi isto prek vrednosti uradnega charta. Na majhnem vozlišču tretji
+  pod med posodobitvijo ne bi imel prostora ([23](23-api-gateway.md)).
 - **Namestitev.** Cevovod požene `helm upgrade --install --rollback-on-failure --wait` in nato `helm test`. Neuspešen
   preizkus vrne izdajo na prejšnjo revizijo (`helm rollback`).
 
@@ -50,6 +54,9 @@ gateway ob chartu Traefik.
 ## Dokazi
 
 - `helm lint` in `helm template` z vrednostmi dev in prod v vsakem pull requestu.
+- gateway: `tests/drift/replicas.test.ts` izriše chart z vrednostmi prod in preveri dve repliki oauth2-proxy,
+  PodDisruptionBudget, ki izbere natanko njune pode, in posodobitev brez presežka; z vrednostmi dev in privzetimi eno
+  repliko brez PodDisruptionBudget. Za Traefik preveri iste nastavitve v vrednostih uradnega charta.
 - Charti: [tenants/helm](https://github.com/RSO-ekipa10/tenants/tree/main/helm),
   [broker/helm](https://github.com/RSO-ekipa10/broker/tree/main/helm),
   [observability/helm](https://github.com/RSO-ekipa10/observability/tree/main/helm).

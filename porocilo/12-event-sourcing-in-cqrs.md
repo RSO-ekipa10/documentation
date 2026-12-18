@@ -20,8 +20,9 @@ Krediti in delnice niso shranjeni kot števila, ki se spreminjajo. Vsak premik j
 spreminja, samo dopolnjuje. Stanje računa in pozicije so projekcija teh dogodkov in se dajo kadarkoli znova izračunati.
 
 Revizijska sled je samostojen bralni model. Storitev audit iz dogodkov vseh storitev, ki objavljajo, gradi dnevnik
-vsake organizacije v svoji bazi, skrbnik organizacije pa ga bere prek njenega API-ja. Ukazi gredo v storitve, ki
-dogodke objavijo; audit nima nobene poti za pisanje in ne kliče nobene storitve.
+vsake organizacije v svoji bazi, skrbnik organizacije pa ga bere prek njenega API-ja, tudi na strani *Audit log*
+spletnega vmesnika ([15](15-graficni-vmesnik.md)). Ukazi gredo v storitve, ki dogodke objavijo; audit nima nobene poti
+za pisanje in ne kliče nobene storitve.
 
 ## Kako deluje
 
@@ -63,7 +64,8 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - **Branje.** `GET /v1/audit` vrne vnose organizacije iz žetona, od najnovejšega, s filtri `type`, `from`, `to`,
   `correlationId`, `actor` in `subject` ter s kazalcem (cursor) za naslednjo stran. `GET /v1/audit/verify` verigo
   izračuna znova, stran za stranjo, in vrne `{valid, entries, brokenAtSeq}`. Obe poti zahtevata vlogo `tenant-admin`.
-  Proces izvaja največ dve preverjanji hkrati; tretje dobi `503 verify_busy` z glavo `Retry-After`.
+  Proces izvaja največ dve preverjanji hkrati in največ eno za organizacijo, zato skrbnik ene organizacije ne zasede
+  obeh mest; preverjanje čez katero od mej dobi `503 verify_busy` z glavo `Retry-After`.
 - Dogodek organizacije, ki še nima dnevnika, audit negativno potrdi z zakasnitvijo in ga prebere znova, ko je
   zapisan njen `TenantCreated`. API do takrat odgovarja `503 tenant_not_ready`.
 
@@ -99,9 +101,9 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - Integracijski test na pravem PostgreSQL: polog, povračilo ali poravnava, dostavljeni večkrat hkrati, spremenijo
   knjigo enkrat.
 - `npm run replay` na bazi lokalnega prikaza.
-- audit: testi verige (`tests/domain/hash-chain.test.ts`, `tests/usecases/verify-chain.test.ts`), test, da nobena
-  datoteka kode ne spreminja ali briše vnosov (`tests/adapters/append-only.test.ts`), testi poti in tokov proti
-  pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS preverijo sprožilec,
+- audit: testi verige in mej preverjanja (`tests/domain/hash-chain.test.ts`, `tests/usecases/verify-chain.test.ts`),
+  test, da nobena datoteka kode ne spreminja ali briše vnosov (`tests/adapters/append-only.test.ts`), testi poti in
+  tokov proti pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS preverijo sprožilec,
   verigo, ki pokaže vrstico, spremenjeno z izklopljenim sprožilcem (`tests/integration/migrations.integration.test.ts`,
   `tests/integration/store.integration.test.ts`), in štiri potrošnike (`tests/integration/broker.integration.test.ts`).
 - `npm run e2e:local` v audit proti zagnani storitvi: pošlje dogodke dveh organizacij, preveri filtre, kazalec, ločitev

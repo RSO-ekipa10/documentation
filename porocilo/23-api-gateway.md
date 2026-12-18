@@ -14,7 +14,7 @@ Implementirajte API Gateway za centralizirano upravljanje dostopa do mikrostorit
 | Usmerjanje L7 po gostitelju ali poti | ✓ | HTTPRoute za vsako storitev, po predponi poti |
 | Terminacija TLS | ✓ | cert-manager, certifikat Let's Encrypt (HTTP-01) |
 | Avtentikacija in avtorizacija prek prehoda | ✓ | oauth2-proxy prek ForwardAuth: žeton in groba vloga za vsako pot |
-| Dodatna funkcionalnost (rate limiting, ...) | ✓ | omejevanje števila zahtev, odstranjevanje glav, varnostne glave |
+| Dodatna funkcionalnost (rate limiting, ...) | ✓ | omejevanje števila zahtev z glavo `RateLimit-Policy`, odstranjevanje glav, varnostne glave, časovne omejitve do storitev, metrike |
 | Delovanje z več storitvami prek URL-jev | ✓ | preizkus v Dockerju; v gruči po prvi namestitvi |
 
 ## Kaj smo naredili
@@ -40,15 +40,29 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 - **Veriga koraka za pot z žetonom.**
   1. `strip-identity`: odstrani glave zahteve, ki poimenujejo klicatelja, da jih klicatelj ne more ponarediti.
   2. `headers`: odgovor dobi `Cache-Control: private, no-store`, tudi odgovori 401, 403 in 429 kasnejših korakov.
-  3. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
-  4. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
+  3. `policy-*`: odgovor dobi glavo `RateLimit-Policy` z omejitvijo razreda v obliki osnutka IETF za te glave
+     (`"api";q=50;w=1` je 50 zahtev v oknu ene sekunde), tudi odgovora 401 in 429.
+  4. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
+  5. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
      vlogo skrbnika platforme, kjer je zahtevana.
 - **Zavrnjeno.** `/v1/internal`, `/admin` in `/realms/master` vedno vrnejo `403` (`deny-all`): notranji API-ji,
   skrbniška konzola Keycloaka in glavni realm so dosegljivi le znotraj gruče.
 - **TLS.** cert-manager pridobi certifikat Let's Encrypt prek izziva HTTP-01 skozi isti Gateway; HTTP se preusmeri
-  na HTTPS.
+  na HTTPS. Javni gostitelj pride iz spremenljivke organizacije `PUBLIC_HOST`, kontaktni naslov računa ACME iz
+  skrivnosti `ACME_EMAIL` ([14](14-upravljanje-s-konfiguracijo.md)).
+- **Namestitev.** Cevovod pred chartom prehoda namesti CRD-je Gateway API v1.6.3, cert-manager v1.21.3 in Traefik,
+  vse pripete na različico in sha256 ([6](06-cevovod-ci-cd.md)). Gateway API ostaja na v1.6.3, ker Traefik 3.7
+  dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega Secreta, ne spremenljivke okolja.
 - **Storitve preverijo znova.** Storitev žeton vedno preveri tudi sama in vlogo v organizaciji preveri sama; prehod
   je prva, ne edina ovira.
+- **Časovne omejitve.** Traefik storitev opusti po 5 s brez povezave in po 30 s brez glav odgovora ter vrne `504`.
+  Telo odgovora, ki teče po glavah, se ne prekine.
+- **Metrike.** Traefik streže svoje metrike (`traefik_*`) na lastni vstopni točki `metrics`, vrata 9464. Ta ni `web`
+  ne `websecure` in je ni v Service LoadBalancer, zato je ne doseže nobena pot prehoda in noben javni naslov
+  ([20](20-zbiranje-metrik.md)).
+- **Dve repliki v produkciji.** Traefik in oauth2-proxy tečeta vsak v dveh replikah s PodDisruptionBudget
+  `minAvailable: 1`. Posodobitev najprej ustavi en pod in šele nato zažene novega (`maxSurge: 0`,
+  `maxUnavailable: 1`), praznjenje vozlišča pa počaka, da je drugi pod pripravljen.
 
 ## Analiza
 
@@ -62,16 +76,40 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   oauth2-proxy ne zna prebrati. Prehod zato preveri le veljaven žeton in vlogo skrbnika platforme, storitve pa vlogo v
   organizaciji. Dvojno preverjanje stane malo in pomeni, da napaka v pravilih prehoda ne odpre storitve.
 - **Zapre se ob napaki.** Če oauth2-proxy ne teče, Traefik vrne 5xx in nobena zaščitena pot ne prepusti zahteve.
+- **Časovna omejitev nad proračuni storitev.** Storitev za vsak svoj klic porabi okoli 3 s na poskus in nekaj poskusov.
+  30 s je več, zato počasna odvisnost najprej konča z lastnim odgovorom storitve (`503` ali `504` s kodo napake),
+  `504` prehoda pa je zadnja možnost za storitev, ki obvisi. Krajša omejitev bi prekinila storitev sredi njenih
+  ponovnih poskusov. Cena: obvisela storitev drži povezavo prehoda do 30 s.
+- **Metrike na ločenih vratih**, kot v storitvah: pot `/metrics` na javni vstopni točki bi bila od javnosti oddaljena
+  eno napako v pravilih usmerjanja. Zajemi Prometheusa ne gredo v dnevnik dostopa in števce vstopne točke, sicer bi
+  šteli kot promet.
+- **Dve repliki brez dodatnega poda.** Prehod je edini vhod, zato ga izpad poda ali posodobitev ne smeta zapreti.
+  Tretji pod med posodobitvijo na majhno vozlišče ne bi šel, zato se posodablja brez presežka. Z eno repliko
+  oauth2-proxy najprej zažene novi pod, sicer bi bil med posodobitvijo brez preverjanja žetonov. Cena: dvakrat več
+  pomnilnika za prehod, omejevanje pa šteje na repliko.
+- **`RateLimit-Policy`** pove odjemalcu omejitev, preden dobi 429. Glava velja za eno repliko, veriga pa lahko nosi le
+  eno, ker Middleware za glave, ki je bolj zunaj, prepiše glavo notranjega.
 
 ## Dokazi
 
 - Testi od konca do konca v Dockerju: pravi Traefik in oauth2-proxy pred testnimi storitvami; vsaka zaščitena pot brez
-  žetona vrne 401, `/v1/internal` 403, omejevanje vrne 429.
-- Testi odstopanj: chart, izrisan z vrednostmi dev in prod, se ujema z lokalno postavitvijo v Dockerju (poti,
-  prioritete, Middleware, nastavitve oauth2-proxy, različice slik).
+  žetona vrne 401, `/v1/internal` 403, omejevanje vrne 429. Vsak razred poti odgovori z `RateLimit-Policy` svoje
+  omejitve, tudi z 401, zavrnjena pot brez nje (`tests/e2e/ratelimit.test.ts`); storitev, ki glave odgovora zadrži
+  več kot 30 s, dobi `504` prehoda (`tests/e2e/routing.test.ts`).
+- Testi odstopanj (`tests/drift/chart-and-local.test.ts`): chart, izrisan z vrednostmi dev in prod, se ujema z lokalno
+  postavitvijo v Dockerju (poti, prioritete, Middleware, nastavitve oauth2-proxy, različice slik, časovne omejitve);
+  metrike so na lastni vstopni točki 9464, ki je LoadBalancer ne izpostavi.
+- `tests/drift/replicas.test.ts`: v produkciji dve repliki Traefika in oauth2-proxy, PodDisruptionBudget z enim
+  podom in posodobitev brez presežka.
 - `helm test`: oauth2-proxy odgovori in zavrne zahtevo brez žetona.
 
 ## Omejitve in naslednji koraki
 
-- V gruči še ni preverjeno, kar lokalno ni dokazljivo: certifikat, preusmeritev, NetworkPolicy, `helm test`.
-- Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku.
+- V gruči še ni preverjeno, kar lokalno ni dokazljivo: certifikat, preusmeritev, NetworkPolicy, `helm test`, metrike.
+  Namestitev prehoda je v `ci-cd.yml` izklopljena (`deploy: false`), dokler niso narejeni enkratni ročni koraki
+  ([8](08-namestitev-v-oblak.md)).
+- Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
+  skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
+- Repliki prehoda tečeta na enem vozlišču, dokler samodejno skaliranje ne doda drugega: varujeta pred izpadom poda in
+  med posodobitvijo, ne pred izpadom vozlišča.
+- Odgovori prehoda (401, 403, 429, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.
