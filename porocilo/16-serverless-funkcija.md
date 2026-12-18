@@ -115,5 +115,5 @@ funkcija   --GET /v1/audit?...&limit=100&cursor=...  isti žeton, X-Correlation-
    se vidi šele na nameščeni aplikaciji.
 4. Izvoz od konca do konca proti zagnani storitvi audit še ni bil narejen; z orodjem Azure Functions Core Tools
    funkcija še ni tekla.
-5. Gumb za izvoz na strani revizijske sledi spletnega vmesnika: stran že bere dnevnik in ga preveri
-   ([15](15-graficni-vmesnik.md)), izvoza še ne ponudi.
+5. Gumb za izvoz na strani revizijske sledi spletnega vmesnika ([15](15-graficni-vmesnik.md)) je narejen in pokliče
+   funkcijo, ko je njen naslov nastavljen; skupaj z nameščeno funkcijo še ni bil preizkušen.

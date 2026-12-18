@@ -32,7 +32,7 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 | Organizacije | `/platform/tenants` | skrbnik platforme | seznam organizacij, ustavitev in ponovna aktivacija |
 | Vabila | `/admin/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom |
 | Člani | `/admin/members` | skrbnik organizacije | člani in sprememba vloge |
-| Revizijska sled | `/audit` | skrbnik organizacije | vnosi od najnovejšega, filter, podrobnosti vnosa, preverjanje verige |
+| Revizijska sled | `/audit` | skrbnik organizacije | vnosi od najnovejšega, filter, podrobnosti vnosa, preverjanje verige, izvoz v datoteko |
 | Denarnica | `/wallet` | člani | stanje, polog, dvig |
 | Vrnitev s plačila | `/deposits/success`, `/deposits/cancelled` | člani | spremlja polog do končnega stanja |
 | Trgi | `/markets` | člani | seznam trgov; skrbnik ustvari osnutek |
@@ -72,11 +72,18 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   pošlje, in pošlje šele ob *Apply*. Podrobnosti vnosa pokažejo id-je, obe zgoščeni vrednosti in podatke dogodka.
   Preverjanje verige (`GET /v1/audit/verify`) teče samo na zahtevo, ker audit zanj prebere ves dnevnik; odgovor
   `503 verify_busy` pokaže, koliko počakati.
+- **Izvoz revizijske sledi.** Ko `config.json` navede naslov funkcije za izvoz (`auditExportUrl`), stran ponudi
+  izvoz v CSV ali JSON Lines ([16](16-serverless-funkcija.md)). Zahteva nese uporabnikov žeton in uporabljeni filter,
+  ne tistega, ki je šele vpisan. Datoteka dobi ime, ki ga da funkcija, ali `audit-<organizacija>-<dan UTC>.<oblika>`,
+  če ga brskalnik ne sme prebrati; datoteka, ki jo je skrajšala zgornja meja funkcije, se tako tudi imenuje, in
+  datoteka, za katero tega ni mogoče vedeti, nikoli ne velja za celo. Ker naslov dobi žeton, ga Helm chart sprejme
+  le z `https`, `config.json` pa navaden `http` le za `localhost`. Brez nastavitve se stran ne spremeni.
 - **Tipkovnica.** Obrazec ali vprašanje, ki nadomesti gumb, dobi fokus in ga ob preklicu, tipki Escape ali odgovoru
   vrne, zato fokus nikoli ne skoči na začetek strani.
 - **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, nginx brez pravic root jo streže. Datoteke z
   zgoščeno vrednostjo v imenu se hranijo v predpomnilniku eno leto, `index.html` in `config.json` se vedno preverita.
-  Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript.
+  Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript. Izvor funkcije za izvoz se
+  doda v `connect-src` ob zagonu vsebnika, samo če je nastavljen.
 
 ## Analiza
 
@@ -100,12 +107,12 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   Vsak klic gre na lažni API (MSW), ki zahtevo in odgovor preveri proti kopijam pogodb storitev.
 - Registracija: `tests/oidc.test.ts` (parameter `prompt=create` na zahtevi za avtorizacijo), `tests/app.test.tsx` in
   `tests/auth-context.test.tsx` (gumb in zahteva za obrazec za registracijo).
-- Revizijska sled: `tests/audit.test.tsx` (seznam, podrobnosti, kazalec, filter, preverjanje verige in `verify_busy`).
+- Revizijska sled: `tests/audit.test.tsx` (seznam, podrobnosti, kazalec, filter, preverjanje verige in `verify_busy`)
+  in `tests/audit-export.test.tsx` (nastavitev, zahteva s filtrom in žetonom, ime datoteke, napake, fokus).
 - Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,
   `tests/portfolio.test.tsx`, `tests/balance.test.tsx`, `tests/organizations.test.tsx`.
 
 ## Omejitve in naslednji koraki
 
 - Cene in grafikon na strani trga (iz market-data); pas na strani trga zdaj kaže začetni ceni.
-- Gumb za izvoz revizijske sledi ([16](16-serverless-funkcija.md)) na strani revizijske sledi.
 - Posnetki zaslona vseh strani v tem poročilu.
