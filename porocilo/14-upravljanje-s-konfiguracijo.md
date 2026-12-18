@@ -90,8 +90,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration).
 - Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro).
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
-  nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, manjkajoč odjemalec
-  Google).
+  nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
+  ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.
 
 ## Omejitve in naslednji koraki
 

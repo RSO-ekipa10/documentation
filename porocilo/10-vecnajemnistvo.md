@@ -23,8 +23,8 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 ## Kako deluje
 
 **Nivo storitev.**
-- Ob prijavi uporabnik izbere organizacijo. Keycloak v žeton zapiše natanko eno organizacijo in vlogo v njej
-  ([24. IAM](24-iam-oauth2-oidc.md)).
+- Po geslu uporabnik izbere organizacijo. Keycloak v žeton zapiše natanko eno organizacijo in vlogo v njej
+  ([24. IAM](24-iam-oauth2-oidc.md)). Izbirnik pokaže organizacije z imeni, ustavljene pa označi.
 - Vsaka storitev žeton preveri sama, iz njega vzame najemnika in vlogo ter preveri vlogo za vsako končno točko.
 - Vloga v žetonu je stara toliko kot žeton (do 5 minut). Zato tenants na skrbniških poteh organizacije (vabila,
   seznam članov, sprememba vloge) preveri še trenutno članstvo klicatelja v bazi. Skrbnik, ki so mu vlogo pravkar
@@ -40,7 +40,8 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 - Ustavljena organizacija v Keycloaku ostane omogočena. Keycloak v žeton zapiše samo omogočene organizacije, vsak API
   pa potrebuje najemnika v žetonu, zato bi onemogočena organizacija članom zaprla tudi branje in dvige. Ustavitev
   uveljavljajo storitve; tenants v Keycloak zapiše le atributa `displayName` (ime organizacije) in `status` (`active`
-  ali `suspended`), ime in alias organizacije pa ostaneta id najemnika.
+  ali `suspended`), ime in alias organizacije pa ostaneta id najemnika. Oba atributa bere izbirnik organizacij na
+  prijavni strani.
 
 **Nivo baze.** Vsaka baza ima shemo `shared` in eno shemo za vsakega najemnika, `tenant_<32 šestnajstiških znakov>`.
 - Shema najemnika nastane, ko storitev prebere `TenantCreated`: v eni transakciji ustvari shemo, tabele in vrstico v
@@ -87,6 +88,8 @@ Za vsak nivo smo primerjali tri modele:
   (`tests/web/api.test.ts`); na pravem PostgreSQL vabilo počaka na odvzem, ki drži vrstico organizacije, in je nato
   zavrnjeno (`tests/integration/postgres.integration.test.ts`); na pravem Keycloaku organizacija ustavljenega
   najemnika ostane omogočena z atributom `status` `suspended` (`tests/integration/keycloak.integration.test.ts`).
+- identity: na pravem Keycloaku izbirnik organizacij pokaže ime iz `displayName`, ustavljeno organizacijo označi in
+  člana vanjo vseeno prijavi (`tests/integration/keycloak.integration.test.ts`).
 - Lokalni prikaz z dvema organizacijama (Acme in Globex Labs): vsaka vidi le svoje trge, kredite in člane.
 - V bazi: sheme `tenant_...` z enakimi tabelami in ločenimi podatki.
 
@@ -96,4 +99,3 @@ Za vsak nivo smo primerjali tri modele:
 - NetworkPolicy še ni preizkušena v gruči (zahteva omrežni vtičnik, ki politike uveljavlja).
 - Nadzorne plošče Grafane že filtrirajo dnevnike in metrike po najemniku; s podatki dveh organizacij jih pokažemo po
   prvi namestitvi ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).
-- Atributa `displayName` in `status` organizacije v Keycloaku še ne pokaže nobena prijavna stran.
