@@ -33,9 +33,12 @@ posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storit
 | tenants → Keycloak | da, `KEYCLOAK_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klici so idempotentni | da, odpre se po 5 zaporednih napakah, poskus čez 10 s |
 | tenants → markets (deljena povezava) | da, `MARKETS_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klic samo vpraša | da |
 | audit-export → audit (prek prehoda) | da, na stran, in rok za celoten izvoz | samo ob napaki omrežja, časovni omejitvi in `502`, `503`, `504`; upošteva `Retry-After` | en za vse izvoze instance |
+| prehod Traefik → storitve | povezava 5 s, glave odgovora 30 s; nato `504` | ne | ne |
 
 Ponovni poskusi čakajo vse dlje (eksponentno) z naključnim odmikom (jitter), da se odjemalci ne sinhronizirajo.
 Neidempotenten klic se ne ponovi slepo: market-maker po neuspehu znova prebere knjigo, ker so cene morda zastarele.
+Omejitev prehoda (30 s) je daljša od proračuna vsake storitve za njene klice, zato počasna odvisnost konča z lastnim
+odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-gateway.md)).
 
 **Dogodki namesto klicev.**
 - *Izhodna tabela (outbox):* dogodek se zapiše v isti transakciji kot sprememba, ločen proces ga objavi. Storitev se
@@ -54,6 +57,9 @@ Neidempotenten klic se ne ponovi slepo: market-maker po neuspehu znova prebere k
 
 **Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na
 pod), NetworkPolicy dovoli le potrebne povezave, vsak zabojnik ima omejitev pomnilnika.
+
+**Repliki prehoda.** V produkciji tečeta Traefik in oauth2-proxy vsak v dveh replikah s PodDisruptionBudget
+`minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke ([23](23-api-gateway.md)).
 
 **Kaj deluje, ko ena storitev ne teče.**
 
@@ -92,4 +98,5 @@ pod), NetworkPolicy dovoli le potrebne povezave, vsak zabojnik ima omejitev pomn
 ## Omejitve in naslednji koraki
 
 - Prikaz izpada storitve v gruči (`kubectl scale --replicas=0`) po prvi namestitvi.
-- Dve repliki za prehod, trading in markets, da posodobitev ali izpad enega poda ne prekine prometa.
+- Dve repliki še za trading in markets, da posodobitev ali izpad enega poda ne prekine prometa. Repliki prehoda sta
+  na enem vozlišču, dokler samodejno skaliranje gruče ne doda drugega, zato ne varujeta pred izpadom vozlišča.
