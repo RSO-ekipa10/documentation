@@ -48,7 +48,11 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 - **Zavrnjeno.** `/v1/internal`, `/admin` in `/realms/master` vedno vrnejo `403` (`deny-all`): notranji API-ji,
   skrbniška konzola Keycloaka in glavni realm so dosegljivi le znotraj gruče.
 - **TLS.** cert-manager pridobi certifikat Let's Encrypt prek izziva HTTP-01 skozi isti Gateway; HTTP se preusmeri
-  na HTTPS.
+  na HTTPS. Javni gostitelj pride iz spremenljivke organizacije `PUBLIC_HOST`, kontaktni naslov računa ACME iz
+  skrivnosti `ACME_EMAIL` ([14](14-upravljanje-s-konfiguracijo.md)).
+- **Namestitev.** Cevovod pred chartom prehoda namesti CRD-je Gateway API v1.6.3, cert-manager v1.21.3 in Traefik,
+  vse pripete na različico in sha256 ([6](06-cevovod-ci-cd.md)). Gateway API ostaja na v1.6.3, ker Traefik 3.7
+  dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega Secreta, ne spremenljivke okolja.
 - **Storitve preverijo znova.** Storitev žeton vedno preveri tudi sama in vlogo v organizaciji preveri sama; prehod
   je prva, ne edina ovira.
 - **Časovne omejitve.** Traefik storitev opusti po 5 s brez povezave in po 30 s brez glav odgovora ter vrne `504`.
@@ -102,6 +106,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 ## Omejitve in naslednji koraki
 
 - V gruči še ni preverjeno, kar lokalno ni dokazljivo: certifikat, preusmeritev, NetworkPolicy, `helm test`, metrike.
+  Namestitev prehoda je v `ci-cd.yml` izklopljena (`deploy: false`), dokler niso narejeni enkratni ročni koraki
+  ([8](08-namestitev-v-oblak.md)).
 - Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
 - Repliki prehoda tečeta na enem vozlišču, dokler samodejno skaliranje ne doda drugega: varujeta pred izpadom poda in

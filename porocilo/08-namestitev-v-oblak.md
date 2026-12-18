@@ -20,12 +20,14 @@ teče.
 
 ## Kako bo delovalo
 
-- **Imenski prostori.** `prod` za storitve, bazo in posrednik; `gateway` za Traefik in oauth2-proxy; `monitoring` za
-  opazovanje.
+- **Imenski prostori.** `prod` za storitve, bazo in posrednik; `gateway` za Traefik in oauth2-proxy; `cert-manager`
+  za cert-manager; `monitoring` za opazovanje.
 - **Vrstni red ni pomemben.** Storitve se zaženejo tudi brez posrednika in počakajo na bazo, zato jih lahko cevovodi
-  namestijo v poljubnem vrstnem redu.
-- **Javni dostop.** Edini javni naslov ima Traefik (Service tipa LoadBalancer). cert-manager pridobi certifikat Let's
-  Encrypt prek izziva HTTP-01, prehod pa preusmeri HTTP na HTTPS.
+  namestijo v poljubnem vrstnem redu. Prehod si sam pripravi, kar potrebuje: njegov cevovod pred chartom namesti
+  CRD-je Gateway API, cert-manager in Traefik ([6](06-cevovod-ci-cd.md)).
+- **Javni dostop.** Edini javni naslov ima Traefik (Service tipa LoadBalancer). Ime `PUBLIC_HOST` mora v DNS kazati
+  na ta naslov; nato cert-manager pridobi certifikat Let's Encrypt prek izziva HTTP-01, prehod pa preusmeri HTTP na
+  HTTPS.
 - **Stroški.** Gruča teče samo, ko jo potrebujemo; ustavimo jo z `az aks stop` in s tem ustavimo stroške vozlišč.
 
 ## Analiza
@@ -44,6 +46,8 @@ teče.
 ## Naslednji koraki
 
 1. Prvi `terraform apply`: identiteta za namestitev in spremenljivke organizacije ([22. Terraform](22-terraform.md)).
-2. Namestitev platforme: baza, posrednik, identiteta, prehod.
+2. Namestitev platforme: baza, posrednik, identiteta, prehod. Za prehod enkrat ročno imenski prostor `gateway`,
+   spremenljivka organizacije `PUBLIC_HOST` ter skrivnosti `ACME_EMAIL` in `GATEWAY_ENV`, po prvi namestitvi pa zapis
+   DNS za javni naslov.
 3. Namestitev storitev prek cevovoda vsake storitve.
 4. Preverjanje vsega, kar lokalno ni dokazljivo: certifikat, NetworkPolicy, sonde, `helm test`.

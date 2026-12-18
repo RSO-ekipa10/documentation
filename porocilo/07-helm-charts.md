@@ -19,7 +19,7 @@ Uporabite Helm Charts za upravljanje namestitev Kubernetes.
 Vsaka storitev in vsak del platforme ima svoj chart. Chart storitve ustvari Deployment, Service, ConfigMap,
 NetworkPolicy in preizkus `helm test`, ki pokliče sondo zdravja. Deli platforme okrog uradnih chartov dodajo svoje
 nastavitve: broker okrog uradnega charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus in Grafana,
-gateway ob chartu Traefik.
+gateway ob chartih Traefik in cert-manager, ki ju z vrednostmi iz repozitorija namesti cevovod.
 
 ## Kako deluje
 
