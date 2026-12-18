@@ -62,7 +62,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   spremenjeno vrednost prevzame tudi obstoječi tok. Vse storitve, ki objavljajo, imajo isto vrednost, zato storitev,
   nameščena pozneje, še najde starejše dogodke, predvsem `TenantCreated`.
 - **Časovne omejitve klicev so nastavitve.** tenants ima `KEYCLOAK_TIMEOUT_MS` in `MARKETS_TIMEOUT_MS` (privzeto 3 s,
-  od 100 ms do 60 s) za en poskus klica ([13](13-izolacija-in-toleranca-napak.md)). Vrata metrik `METRICS_PORT`
+  od 100 ms do 60 s) za en poskus klica ([13](13-izolacija-in-toleranca-napak.md)). `MARKETS_TIMEOUT_MS` velja samo
+  za vprašanje storitvi markets; žeton storitve zanj tenants dobi prej, pod `KEYCLOAK_TIMEOUT_MS`. Vrata metrik `METRICS_PORT`
   (privzeto 9464) ne smejo biti enaka vratom API-ja; chart se z enakimi vrati ne izriše.
 
 ## Analiza
