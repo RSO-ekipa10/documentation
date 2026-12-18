@@ -55,9 +55,15 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   organizacij), se aplikacija v isti seji prijavi še enkrat in Keycloak pokaže izbirnik brez gesla; to naredi enkrat na
   uporabnika in zavihek, zato se vrnitev brez izbire ne ponavlja. Preklop je nova prijava z obsegom
   `chance-organization:<alias>` brez obrazca; aplikacija ostane na isti strani ali gre na seznam, če druga
-  organizacija te strani nima (en trg, vrnitev s plačila).
+  organizacija te strani nima (en trg, vrnitev s plačila). Preklop v organizacijo, katere član uporabnik ni (več),
+  Keycloak 26.8.2 ne zavrne z napako: znova vpraša za geslo in vrne žeton brez organizacije (za neznano organizacijo
+  vrne `invalid_scope`). Aplikacija to prepozna, obnovi prejšnjo sejo in na strani, kamor se vrne, pove "Could not
+  switch to <ime>: you are not a member of it any more."; ime nese stanje prijave. Tiho se prejšnja seja obdrži le
+  po tipki Nazaj, v novem zavihku in za izbirnik, ki mu je potekel čas; druge napake ob vrnitvi pokažejo stran z
+  napako.
 - **Nova organizacija ali pridružitev.** Ko seznam članstev novo organizacijo vsebuje in Keycloak jo že pozna, seja sama
-  preide vanjo in to pove. V ustavljeno organizacijo nikoli ne preide sama, ponudi le preklop.
+  preide vanjo in to pove. V ustavljeno organizacijo nikoli ne preide sama, ponudi le preklop. Medtem izbirnik
+  organizacije ne začne svoje prijave, zato se prehod in izbirnik ne prehitevata.
 - **Ustavljena organizacija.** Gumbi za dejanja, ki jih storitve zavrnejo (nakup, nov trg, dejanja na trgu, vabila,
   sprememba vloge), so izklopljeni z opombo, polog prav tako, ker pasica ustavljene organizacije obljubi le branje in
   dvig. Branje, dvig in ponudba za nakup delujejo.
@@ -112,6 +118,9 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - Registracija: `tests/oidc.test.ts` (parameter `prompt=create` na zahtevi za avtorizacijo), `tests/app.test.tsx` in
   `tests/auth-context.test.tsx` (gumb in zahteva za obrazec za registracijo; vrnitev v zavihek brez stanja prijave
   začne eno navadno prijavo, druga taka vrnitev pokaže napako).
+- Preklop organizacije: `tests/auth-context.test.tsx` in `tests/oidc.test.ts` (zavrnjen preklop z obnovljeno sejo in
+  sporočilom, `invalid_scope`, katere napake se tiho obdržijo), `tests/organizations.test.tsx` (ena prijava, ko
+  pridružitev prestavlja sejo).
 - Revizijska sled: `tests/audit.test.tsx` (seznam, podrobnosti, kazalec, filter, preverjanje verige in `verify_busy`)
   in `tests/audit-export.test.tsx` (nastavitev, zahteva s filtrom in žetonom, ime datoteke, napake, fokus).
 - Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,
