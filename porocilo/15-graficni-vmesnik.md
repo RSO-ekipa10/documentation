@@ -45,8 +45,12 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   oidc-client-ts. Žetoni so v `sessionStorage`, nikoli v `localStorage`; žeton dostopa velja 5 minut in se obnovi z
   žetonom za osvežitev.
 - **Registracija.** Na strani za prijavo je ob gumbu *Sign in* še *Create account*: ista zahteva s parametrom
-  `prompt=create`, za katerega Keycloak namesto prijave odpre svoj obrazec za registracijo. Po povezavi iz pošte in
-  izbranem geslu se Keycloak vrne v aplikacijo kot po prijavi, zato aplikacija nima svoje strani za registracijo.
+  `prompt=create`, za katerega Keycloak namesto prijave odpre svoj obrazec za registracijo, zato aplikacija nima
+  svoje strani za registracijo. Povezavo iz pošte program za pošto navadno odpre v novem zavihku. Keycloak tam potrdi
+  naslov, vpraša za geslo in pošlje zavihek nazaj v aplikacijo, a stanje prijave hrani `sessionStorage` zavihka, ki je
+  prijavo začel, zato ga novi zavihek nima. Takrat aplikacija enkrat na zavihek začne navadno prijavo, ki jo Keycloak
+  zaradi obstoječe seje takoj odobri: novi zavihek se prijavi sam in odpre začetno stran, prvega lahko uporabnik zapre.
+  Druge napake ob vrnitvi pokažejo stran z napako.
 - **Organizacija seje.** Prva prijava zahteva obseg `chance-organization`. Če prvi žeton nima organizacije (član več
   organizacij), se aplikacija v isti seji prijavi še enkrat in Keycloak pokaže izbirnik brez gesla; to naredi enkrat na
   uporabnika in zavihek, zato se vrnitev brez izbire ne ponavlja. Preklop je nova prijava z obsegom
@@ -106,7 +110,8 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - Testi strani, odjemalca API in prijave (Vitest, Testing Library), tudi preizkus, da prijava pošlje izziv S256.
   Vsak klic gre na lažni API (MSW), ki zahtevo in odgovor preveri proti kopijam pogodb storitev.
 - Registracija: `tests/oidc.test.ts` (parameter `prompt=create` na zahtevi za avtorizacijo), `tests/app.test.tsx` in
-  `tests/auth-context.test.tsx` (gumb in zahteva za obrazec za registracijo).
+  `tests/auth-context.test.tsx` (gumb in zahteva za obrazec za registracijo; vrnitev v zavihek brez stanja prijave
+  začne eno navadno prijavo, druga taka vrnitev pokaže napako).
 - Revizijska sled: `tests/audit.test.tsx` (seznam, podrobnosti, kazalec, filter, preverjanje verige in `verify_busy`)
   in `tests/audit-export.test.tsx` (nastavitev, zahteva s filtrom in žetonom, ime datoteke, napake, fokus).
 - Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,
