@@ -20,8 +20,9 @@ Krediti in delnice niso shranjeni kot števila, ki se spreminjajo. Vsak premik j
 spreminja, samo dopolnjuje. Stanje računa in pozicije so projekcija teh dogodkov in se dajo kadarkoli znova izračunati.
 
 Revizijska sled je samostojen bralni model. Storitev audit iz dogodkov vseh storitev, ki objavljajo, gradi dnevnik
-vsake organizacije v svoji bazi, skrbnik organizacije pa ga bere prek njenega API-ja. Ukazi gredo v storitve, ki
-dogodke objavijo; audit nima nobene poti za pisanje in ne kliče nobene storitve.
+vsake organizacije v svoji bazi, skrbnik organizacije pa ga bere prek njenega API-ja, tudi na strani *Audit log*
+spletnega vmesnika ([15](15-graficni-vmesnik.md)). Ukazi gredo v storitve, ki dogodke objavijo; audit nima nobene poti
+za pisanje in ne kliče nobene storitve.
 
 ## Kako deluje
 

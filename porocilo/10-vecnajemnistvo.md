@@ -36,7 +36,9 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 - Skrbnik platforme lahko organizacijo začasno ustavi. V ustavljeni organizaciji ni mogoče kupovati delnic ali
   ustvarjati, odpirati, zapirati in razreševati trgov, tenants pa ne sprejme novih članov (vabilo, deljena povezava)
   in ne spremeni vlog (`403 tenant_suspended`). Branje, pologi in dvigi delujejo, da člani lahko kredite dvignejo.
-  Storitve stanje izvejo iz dogodkov `TenantSuspended` in `TenantReactivated`.
+  Storitve stanje izvejo iz dogodkov `TenantSuspended` in `TenantReactivated`. Spletni vmesnik gumbe za zavrnjena
+  dejanja v ustavljeni organizaciji izklopi z opombo, pologa pa ne ponudi, ker pasica ustavljene organizacije obljubi
+  le branje in dvig ([15](15-graficni-vmesnik.md)).
 - Ustavljena organizacija v Keycloaku ostane omogočena. Keycloak v žeton zapiše samo omogočene organizacije, vsak API
   pa potrebuje najemnika v žetonu, zato bi onemogočena organizacija članom zaprla tudi branje in dvige. Ustavitev
   uveljavljajo storitve; tenants v Keycloak zapiše le atributa `displayName` (ime organizacije) in `status` (`active`

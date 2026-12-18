@@ -67,7 +67,8 @@ ime in geslo na eni strani, nato enkratna koda uporabnika, ki jo ima.
   datotečnim sistemom samo za branje zapisljiv začasen nosilec (tmpfs v Docker Compose, `emptyDir` v chartu).
 
 **Registracija in potrditev naslova.**
-- Kdorkoli se lahko registrira na Keycloakovi strani; odjemalec jo odpre neposredno s parametrom `prompt=create`.
+- Kdorkoli se lahko registrira na Keycloakovi strani; odjemalec jo odpre neposredno s parametrom `prompt=create`,
+  spletni vmesnik z gumbom *Create account* na svoji strani za prijavo ([15](15-graficni-vmesnik.md)).
 - Realm zahteva potrditev e-naslova (`verifyEmail`): obrazec za registracijo nima polja za geslo, Keycloak pošlje
   povezavo na vpisani naslov in šele po njej uporabnik izbere geslo. `email_verified` v žetonu je `true` šele od
   takrat, storitev tenants pa dovoli ustvariti organizacijo samo uporabniku s potrjenim naslovom.
@@ -187,7 +188,7 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
   ustvari potrjen račun z imenom po id ponudnika. Prijava z naslovom obstoječega računa se ustavi pri *Account already
   exists*, zavrne napačno geslo, od računa z enkratno kodo zahteva kodo in poveže šele nato. Zahteva za drug naslov ne
   spremeni ničesar.
-- Prijava, preklop organizacije in strani po vlogah v spletnem vmesniku.
+- Prijava, registracija, preklop organizacije in strani po vlogah v spletnem vmesniku ([15](15-graficni-vmesnik.md)).
 
 ## Omejitve in naslednji koraki
 
@@ -196,7 +197,6 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 - Odjemalec pri Googlu se ustvari ob namestitvi. Dokler `GOOGLE_CLIENT_ID` ni v produkcijskih vrednostih in
   `GOOGLE_CLIENT_SECRET` v `IDENTITY_ENV`, se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
   nadomestnega odjemalca ne pozna.
-- Spletni vmesnik še nima gumba za registracijo; do takrat vodi do nje povezava na Keycloakovi prijavni strani.
 - Kar ostane odprto: kdor pozna geslo računa ali bere njegov poštni predal (ponastavitev), ima račun, pri skrbniku
   platforme tudi povezavo z Googlom. Na strani za geslo obstoječega računa lahko oseba vpiše drugo uporabniško ime in
   tako Google poveže z drugim računom, katerega geslo pozna. Prijavljen uporabnik lahko v konzoli računa poveže in

@@ -11,13 +11,18 @@ Razvijte grafični uporabniški vmesnik za aplikacijo.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Ogrodje (React, Angular, Vue.js) | ✓ | React z Vite in TypeScriptom, repozitorij [web](https://github.com/RSO-ekipa10/web) |
-| Vsaj dve podstrani | ✓ | enajst strani, spodaj |
+| Vsaj dve podstrani | ✓ | dvanajst strani, spodaj |
 | Komunikacija z mikrostoritvami prek REST | ✓ | REST prek API prehoda, na istem izvoru kot aplikacija |
 
 ## Kaj smo naredili
 
-Spletna aplikacija na eni strani (SPA). Uporabnik se prijavi pri Keycloaku, aplikacija nato kliče REST API-je
-storitev skozi prehod. Meni in strani so odvisni od vloge v trenutni organizaciji.
+Spletna aplikacija na eni strani (SPA). Uporabnik se prijavi ali registrira pri Keycloaku, aplikacija nato kliče REST
+API-je storitev skozi prehod. Meni in strani so odvisni od vloge v trenutni organizaciji.
+
+Na širokem zaslonu je meni stranska vrstica z izbiro organizacije, stanjem kreditov in vnosi po skupinah (trgovanje,
+organizacija, platforma, račun); na ozkem zaslonu se skrije za gumb. Denarnica in portfelj pokažeta številke kot
+ploščice, stran trga ima pas začetnih cen DA in NE ter ploščo za nakup. Slogi so v dveh datotekah CSS, za svetlo in
+temno temo in od širine telefona naprej, brez slogov v vrsticah.
 
 | Stran | Pot | Vloga | Kaj dela |
 |---|---|---|---|
@@ -27,6 +32,7 @@ storitev skozi prehod. Meni in strani so odvisni od vloge v trenutni organizacij
 | Organizacije | `/platform/tenants` | skrbnik platforme | seznam organizacij, ustavitev in ponovna aktivacija |
 | Vabila | `/admin/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom |
 | Člani | `/admin/members` | skrbnik organizacije | člani in sprememba vloge |
+| Revizijska sled | `/audit` | skrbnik organizacije | vnosi od najnovejšega, filter, podrobnosti vnosa, preverjanje verige |
 | Denarnica | `/wallet` | člani | stanje, polog, dvig |
 | Vrnitev s plačila | `/deposits/success`, `/deposits/cancelled` | člani | spremlja polog do končnega stanja |
 | Trgi | `/markets` | člani | seznam trgov; skrbnik ustvari osnutek |
@@ -38,13 +44,36 @@ storitev skozi prehod. Meni in strani so odvisni od vloge v trenutni organizacij
 - **Prijava.** Tok avtorizacijske kode s PKCE (S256) pri realmu `chance`, javni odjemalec `web`, knjižnica
   oidc-client-ts. Žetoni so v `sessionStorage`, nikoli v `localStorage`; žeton dostopa velja 5 minut in se obnovi z
   žetonom za osvežitev.
+- **Registracija.** Na strani za prijavo je ob gumbu *Sign in* še *Create account*: ista zahteva s parametrom
+  `prompt=create`, za katerega Keycloak namesto prijave odpre svoj obrazec za registracijo. Po povezavi iz pošte in
+  izbranem geslu se Keycloak vrne v aplikacijo kot po prijavi, zato aplikacija nima svoje strani za registracijo.
+- **Organizacija seje.** Prva prijava zahteva obseg `chance-organization`. Če prvi žeton nima organizacije (član več
+  organizacij), se aplikacija v isti seji prijavi še enkrat in Keycloak pokaže izbirnik brez gesla; to naredi enkrat na
+  uporabnika in zavihek, zato se vrnitev brez izbire ne ponavlja. Preklop je nova prijava z obsegom
+  `chance-organization:<alias>` brez obrazca; aplikacija ostane na isti strani ali gre na seznam, če druga
+  organizacija te strani nima (en trg, vrnitev s plačila).
+- **Nova organizacija ali pridružitev.** Ko seznam članstev novo organizacijo vsebuje in Keycloak jo že pozna, seja sama
+  preide vanjo in to pove. V ustavljeno organizacijo nikoli ne preide sama, ponudi le preklop.
+- **Ustavljena organizacija.** Gumbi za dejanja, ki jih storitve zavrnejo (nakup, nov trg, dejanja na trgu, vabila,
+  sprememba vloge), so izklopljeni z opombo, polog prav tako, ker pasica ustavljene organizacije obljubi le branje in
+  dvig. Branje, dvig in ponudba za nakup delujejo.
 - **Isti izvor.** Prehod streže aplikacijo na `/` in API-je na `/v1/...`, zato brskalnik ne potrebuje CORS, piškotki
   in žetoni pa ne gredo na drug izvor.
 - **Klici API.** En odjemalec doda žeton, prebere napake RFC 9457 in jih pokaže z razlogom in nasvetom (premalo
   kreditov s povezavo na denarnico, ustavljena organizacija, ...). Obrazci preverijo meje iz pogodb, preden pošljejo.
 - **Denar.** Zneski pridejo v mikroenotah (1 kredit = 1 000 000) in se izpišejo s celoštevilsko aritmetiko, nikoli
-  prek števil s plavajočo vejico. Nakup pošlje ključ idempotentnosti in najvišjo povprečno ceno (ponudba + 1 %), zato
-  trading nakup zavrne, namesto da bi zaračunal več, če so se ponudbe vmes spremenile.
+  prek števil s plavajočo vejico, z dvema decimalkama in zaokroženi navzdol, da nikoli ne kažejo več, kot je na
+  računu. Nakup pošlje ključ idempotentnosti in najvišjo povprečno ceno (ponudba + 1 %), zato trading nakup zavrne,
+  namesto da bi zaračunal več, če so se ponudbe vmes spremenile. Dvig teče eden naenkrat in vsak ostane na seznamu.
+- **Konec trgovanja.** Po času zaprtja trading ne sprejme nakupov, čeprav je trg v markets še odprt, dokler ga skrbnik
+  ne zapre. Seznam, stran trga in portfelj zato pokažejo *Trading ended*, stran trga skrije obrazec za nakup in pove,
+  da trg zdaj zapre in razreši skrbnik.
+- **Revizijska sled.** Filter (vrste dogodkov, od, do, glavni id, izvajalec, id korelacije) se preveri, preden se
+  pošlje, in pošlje šele ob *Apply*. Podrobnosti vnosa pokažejo id-je, obe zgoščeni vrednosti in podatke dogodka.
+  Preverjanje verige (`GET /v1/audit/verify`) teče samo na zahtevo, ker audit zanj prebere ves dnevnik; odgovor
+  `503 verify_busy` pokaže, koliko počakati.
+- **Tipkovnica.** Obrazec ali vprašanje, ki nadomesti gumb, dobi fokus in ga ob preklicu, tipki Escape ali odgovoru
+  vrne, zato fokus nikoli ne skoči na začetek strani.
 - **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, nginx brez pravic root jo streže. Datoteke z
   zgoščeno vrednostjo v imenu se hranijo v predpomnilniku eno leto, `index.html` in `config.json` se vedno preverita.
   Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript.
@@ -58,12 +87,25 @@ storitev skozi prehod. Meni in strani so odvisni od vloge v trenutni organizacij
 - **`sessionStorage` namesto `localStorage`.** Žetoni ne preživijo zaprtja zavihka in niso skupni vsem zavihkom;
   ob kratki veljavnosti žetona je to sprejemljiva cena za manjšo izpostavljenost.
 - **Konfiguracija ob zagonu** (`/config.json`) namesto vgrajene ob gradnji: ista slika za vsa okolja.
+- **Registracija pri Keycloaku** namesto lastnega obrazca: geslo in potrditveno pošto vidi samo Keycloak, pravila
+  zaščite računov pa ostanejo na enem mestu ([24](24-iam-oauth2-oidc.md)). Cena: obrazec ima Keycloakov videz.
+- **Izklopljeni gumbi poleg zavrnitve storitve.** Storitve ustavitev organizacije uveljavijo same; vmesnik isto pravilo
+  pokaže vnaprej, da uporabnik ne pošilja zahtev, ki bodo zavrnjene. Cena: pravilo je zapisano dvakrat.
+- **Zaokroževanje navzdol.** Zaokrožen navzgor bi znesek lahko pokazal več, kot je na računu, in uporabnik bi zahteval
+  dvig, ki ga storitev zavrne.
 
 ## Dokazi
 
 - Testi strani, odjemalca API in prijave (Vitest, Testing Library), tudi preizkus, da prijava pošlje izziv S256.
+  Vsak klic gre na lažni API (MSW), ki zahtevo in odgovor preveri proti kopijam pogodb storitev.
+- Registracija: `tests/oidc.test.ts` (parameter `prompt=create` na zahtevi za avtorizacijo), `tests/app.test.tsx` in
+  `tests/auth-context.test.tsx` (gumb in zahteva za obrazec za registracijo).
+- Revizijska sled: `tests/audit.test.tsx` (seznam, podrobnosti, kazalec, filter, preverjanje verige in `verify_busy`).
+- Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,
+  `tests/portfolio.test.tsx`, `tests/balance.test.tsx`, `tests/organizations.test.tsx`.
 
 ## Omejitve in naslednji koraki
 
-- Cene in grafikon na strani trga (iz market-data), stran revizijske sledi.
+- Cene in grafikon na strani trga (iz market-data); pas na strani trga zdaj kaže začetni ceni.
+- Gumb za izvoz revizijske sledi ([16](16-serverless-funkcija.md)) na strani revizijske sledi.
 - Posnetki zaslona vseh strani v tem poročilu.
