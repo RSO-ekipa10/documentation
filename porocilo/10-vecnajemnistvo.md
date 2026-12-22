@@ -11,8 +11,8 @@ Implementirajte večnajemniško arhitekturo.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Večnajemništvo na nivoju mikrostoritev | ✓ | najemnik iz žetona, preverjanje v vsaki storitvi |
-| Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika v bazi vsake storitve |
-| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy; kvote in preizkus v gruči manjkajo |
+| Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika, v tenants politika vrstic (RLS) |
+| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy, kvota imenskega prostora `prod`; preizkus v gruči manjka |
 | Delovanje z več najemniki | ✓ | dve organizaciji v lokalnem prikazu, ločeni trgi in krediti |
 
 ## Kaj smo naredili
@@ -31,6 +31,9 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   odvzeli, s starim žetonom ne more ustvariti vabila ali razveljaviti odvzema (`403`). Vabilo in sprememba vloge
   zakleneta vrstico organizacije, zato vidita odvzem ali ustavitev, potrjeno pred njima.
 - Vir drugega najemnika storitev obravnava kot neobstoječ (`404`), zato nihče ne izve, ali obstaja.
+- Organizacija, ki pošilja veliko zahtev, ne more izriniti drugih. Storitev obdeluje največ 100 zahtev hkrati, ena
+  organizacija pa jih sme imeti v teku največ polovico. Naslednja dobi `429 tenant_busy` in `Retry-After`, ostale
+  organizacije delajo naprej (tenants, payments, audit).
 - Najemnik je v vsakem dogodku (ovojnica in ime subjekta, `chance.<storitev>.<Dogodek>.<id najemnika>`), v vsaki
   vrstici dnevnika (`tenantId`) in v oznaki metrik.
 - Skrbnik platforme lahko organizacijo začasno ustavi. V ustavljeni organizaciji ni mogoče kupovati delnic ali
@@ -53,11 +56,20 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 - Poizvedba, ki pozabi filtrirati po najemniku, zato ne more prebrati vrstic drugega najemnika: teh tabel v njeni
   shemi ni.
 - Migracije tečejo za `shared` in nato za vsako shemo najemnika, zato se sheme ne razidejo.
+- Storitev tenants ima članstva in vabila vseh organizacij v skupnih tabelah. Tam najemnika preveri tudi baza, s
+  politiko vrstic (row-level security): vsaka poizvedba teče v transakciji, ki pove, za katero organizacijo,
+  uporabnika ali kodo vabila gre. Brez tega ne vidi ničesar. Politika velja tudi za lastnika tabel (`FORCE`), vloga
+  storitve pa nima pravice, da bi jo obšla.
+- Eno organizacijo lahko obnovimo iz nočne kopije ali odstranimo iz vseh storitev, ne da bi se dotaknili drugih. Za
+  odhod je v repozitoriju database opisan postopek: izvoz revizijske sledi, ustavitev, izbris shem in vrstic v vsaki
+  storitvi z izpisom, kaj je bilo izbrisano, in izbris organizacije v Keycloaku. Dogodki in kopije potečejo sami.
 
 **Nivo Kubernetes.** Model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori ločijo
 okolje in vrsto komponent (`prod`, `gateway`, `monitoring`), NetworkPolicy pa dovoli le potrebne povezave (prehod do
 storitev, storitve do svoje baze, posrednika in identitete, payments, markets in market-maker do notranjih vrat
-trading).
+trading). ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme zasesti `prod` (manj, kot ponuja eno
+vozlišče), in prepove javne naslove; LimitRange da zabojniku brez nastavitev majhne privzete vrednosti. Številke in
+izračun so v repozitoriju infrastructure.
 
 ## Analiza
 
@@ -74,6 +86,16 @@ Za vsak nivo smo primerjali tri modele:
 - **Skupne namestitve** so na majhni gruči edina razumna izbira: imenski prostor na najemnika bi vsako organizacijo
   podražil za vse storitve. Ločitev je zato v storitvah in bazah, ne v podih. Če bi bilo treba, lahko eno organizacijo
   premaknemo v svoj imenski prostor (most), ker najemnik že potuje v vsakem dogodku in vsakem žetonu.
+- **Dve ključavnici, kjer so tabele skupne.** Pogoj v poizvedbi lahko kdo pozabi, zato ga v tenants preveri še baza.
+  Iz petih poizvedb smo pogoj namenoma odstranili, po enega naenkrat, in tuja vrstica se ni pokazala. Drugod ima
+  vsaka organizacija svojo shemo, zato bi politika vrstic branila isto. Cena: branje zunaj večje transakcije naredi
+  tri kratke poti do baze več.
+- **Delež mest namesto omejitve na minuto.** Omejitev na minuto na prehodu bi štela zahteve, ne bremena, prehod pa
+  organizacije iz žetona ne zna prebrati. Delež hkratnih zahtev meri prav to, kar zmanjka: mesta in povezave do
+  baze. Cena: delež se šteje v vsakem podu posebej.
+- **Odhod organizacije ročno, s skripto.** Dogodek za izbris, na katerega bi se odzvale vse storitve, bi ob eni sami
+  napaki izbrisal podatke v osmih storitvah. Skripta zavrne organizacijo, ki ni ustavljena, in naredi vsako bazo v
+  eni transakciji.
 - **Najemnik samo iz žetona.** Najemnik iz poti ali telesa zahteve bi pomenil, da napadalec zamenja številko in dobi
   tuje podatke. Izjeme imajo vsaka svoj zanesljiv vir: sprejem vabila (najemnik iz kode vabila), webhook ponudnika
   (iz metapodatkov seje po preverjenem podpisu), klici med storitvami (iz zapisa klicatelja).
@@ -86,6 +108,12 @@ Za vsak nivo smo primerjali tri modele:
 ## Dokazi
 
 - Testi dostopa: žeton organizacije A in vir organizacije B dasta `404`.
+- `tests/integration/tenant-isolation.integration.test.ts` v tenants, payments in audit vzame seznam končnih točk iz
+  pogodbe OpenAPI in vsako preizkusi kot druga organizacija, s pravimi žetoni in na pravem PostgreSQL; nova končna
+  točka brez primera test podre. Teče v cevovodu. Ločitev smo namenoma pokvarili na 14 načinov (vsi v eni shemi,
+  shema ostane na povezavi, najemnika določi glava ali pot, poizvedba brez najemnika) in test je opazil vse.
+- database: `scripts/test-backup.sh` obnovi eno organizacijo iz kopije, medtem ko druga obdrži, kar je zapisala po
+  njej, in eno odstrani iz vseh baz.
 - tenants: skrbnik, ki mu je bila vloga odvzeta po izdaji žetona, dobi `403`, skrbnik, ki jo je odvzel, nadaljuje
   (`tests/web/api.test.ts`); na pravem PostgreSQL vabilo počaka na odvzem, ki drži vrstico organizacije, in je nato
   zavrnjeno (`tests/integration/postgres.integration.test.ts`); na pravem Keycloaku organizacija ustavljenega
@@ -97,11 +125,9 @@ Za vsak nivo smo primerjali tri modele:
 
 ## Omejitve in naslednji koraki
 
-- ResourceQuota in LimitRange za imenski prostor `prod`.
+- Kvota imenskega prostora `prod` bo uveljavljena ob prvi namestitvi.
 - NetworkPolicy še ni preizkušena v gruči (zahteva omrežni vtičnik, ki politike uveljavlja).
-- Hrupni sosed: omejitve zahtev veljajo na naslov odjemalca, ne na organizacijo, zato lahko ena zelo dejavna
-  organizacija zasede vsa mesta storitve in ostale dobijo `503`.
-- Odhod organizacije ni avtomatiziran. Shema na najemnika ga olajša (izvoz in izbris ene sheme v vsaki bazi), postopka
-  za izbris in za obnovo ene same organizacije iz varnostne kopije pa še nimamo.
+- Delež hkratnih zahtev na organizacijo imajo tenants, payments in audit; trading, markets in market-data ga še nimajo.
+- Obnova in odstranitev ene organizacije v gruči še nista bili izvedeni.
 - Nadzorne plošče Grafane že filtrirajo dnevnike in metrike po najemniku; s podatki dveh organizacij jih pokažemo po
   prvi namestitvi ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).
