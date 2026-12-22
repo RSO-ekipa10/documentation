@@ -17,7 +17,9 @@ Zagotovite izolacijo mikrostoritev in odpornost na napake.
 ## Kaj smo naredili
 
 Vsak sinhroni klic ima časovno omejitev, odklopnik (circuit breaker) in, kjer je klic varen za ponovitev, ponovne
-poskuse z naraščajočim čakanjem. Vse ostalo med storitvami gre prek dogodkov, ki počakajo v izhodni tabeli ali v
+poskuse z naraščajočim čakanjem. Storitve tenants, audit, payments in ponudnik plačil omejijo tudi število hkratnih
+zahtev, prve tri čas čakanja na bazo, tenants in payments pa še število hkratnih klicev k vsaki odvisnosti in skupni
+čas klica s ponovitvami. Vse ostalo med storitvami gre prek dogodkov, ki počakajo v izhodni tabeli ali v
 posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storitev so sage s kompenzacijo.
 
 ## Kako deluje
@@ -26,16 +28,44 @@ posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storit
 
 | Klic | Časovna omejitev | Ponovni poskusi | Odklopnik |
 |---|---|---|---|
-| payments → payment-provider | da | samo s ključem `Idempotency-Key` | da |
-| payments → trading (bremenitev) | da | da, bremenitev je idempotentna po id dviga | da |
+| payments → payment-provider | da, `PROVIDER_TIMEOUT_MS` (3 s) na poskus | do 3 poskusi, vsak z istim ključem `Idempotency-Key` | da |
+| payments → trading (bremenitev) | da, `TRADING_TIMEOUT_MS` (3 s) na poskus; žeton storitve pred njim pod `KEYCLOAK_TIMEOUT_MS` | do 3 poskusi, bremenitev je idempotentna po id dviga | da, ločen za trading in za žeton pri Keycloaku |
+| payment-provider → payments (webhook) | da, 5 s | do 8 poskusov z naraščajočim premorom; hkrati največ 5 | ne; dogodek počaka na svoj naslednji poskus |
 | markets → trading (financiranje) | da | da, idempotentno po id trga | da |
 | market-maker → trading | da, na poskus | samo branja; postavljanje ponudb nikoli | en za vse klice, odpre se po zaporednih napakah |
-| tenants → Keycloak | da, `KEYCLOAK_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klici so idempotentni | da, odpre se po 5 zaporednih napakah, poskus čez 10 s |
+| tenants → Keycloak | da, `KEYCLOAK_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klici so idempotentni | da |
 | tenants → markets (deljena povezava) | da, `MARKETS_TIMEOUT_MS` (3 s) na poskus samo za vprašanje; žeton storitve pred njim pod `KEYCLOAK_TIMEOUT_MS` | da, do 3 poskusi; klic samo vpraša | da, ločen za markets in za žeton pri Keycloaku |
 | audit-export → audit (prek prehoda) | da, na stran, in rok za celoten izvoz | samo ob napaki omrežja, časovni omejitvi in `502`, `503`, `504`; upošteva `Retry-After`; `503 tenant_not_ready` ene organizacije nikoli | en za vse izvoze instance; šteje samo izpade storitve audit |
 | prehod Traefik → storitve | povezava 5 s, glave odgovora 30 s; nato `504` | ne | ne |
 
 Ponovni poskusi čakajo vse dlje (eksponentno) z naključnim odmikom (jitter), da se odjemalci ne sinhronizirajo.
+
+**Vrstni red zaščit pri odhodnem klicu** (tenants, payments; od zunaj navznoter):
+
+| Zaščita | Privzeto | Ko se sproži |
+|---|---|---|
+| pregrada (bulkhead) | 10 hkratnih klicev na odvisnost, brez vrste | naslednji klic je takoj zavrnjen; ne ponovi se in ne šteje za odklopnik |
+| ponovni poskusi s proračunom | največ 3, premor od 250 ms do 2 s z naključnim odmikom, nikoli prej kot `Retry-After`; po 6 s se ne začne nov | samo ob napaki omrežja, časovni omejitvi, `429` in `5xx` |
+| odklopnik | odpre se, ko spodleti več kot polovica zadnjih 20 poskusov (od petega naprej); po 10 s odločita dva poskusna klica | klic takoj konča kot nedosegljiva odvisnost |
+| časovna omejitev poskusa | 3 s | poskus šteje kot neuspešen |
+
+Pregrada je zunaj odklopnika: knjižnica zavrnitev znotraj njega v polodprtem stanju šteje kot uspeh in bi ga zaprla.
+Števila so nastavitve (`OUTGOING_*`), ne konstante v kodi.
+
+**Vhod v storitev.** Storitev obdeluje največ 100 zahtev hkrati; naslednjo takoj zavrne s `503 overloaded` in
+`Retry-After`, prav tako kadar zanka dogodkov zaostaja za več kot 500 ms. Zahteva zasede mesto šele, ko je prispela v
+celoti, zato ga napol poslana ne drži. Preverjanji zdravja nista nikoli zavrnjeni.
+
+**Baza.** Poizvedba ima 5 s, neaktivna transakcija najmanj 10 s. PostgreSQL to omejitev uveljavlja sam, zato
+zamrznjena baza ne uveljavi ničesar: gonilnik po dodatni sekundi obupa in povezavo zapre. Nedosegljiva ali zasedena baza
+je `503 database_unavailable` z `Retry-After`, ne `500`.
+
+**Zadnja znana vrednost.** Podpisne ključe ponudnika identitet storitev osvežuje v ozadju in jih ob izpadu uporablja še
+največ eno uro. Žeton z znanim ključem zato ne čaka in ni zavrnjen, dokler velja.
+
+**Spletni vmesnik.** Zahteva ima 35 s (nekaj več kot prehod), zahteva k ponudniku identitet 10 s. Podaljšanje seje se
+začne minuto pred iztekom žetona in se ob izpadu ponovi do petkrat; sejo konča samo zavrnitev. Stran, ki se pri izrisu
+pokvari, zamenja sporočilo, meni in druge strani delajo naprej.
 Neidempotenten klic se ne ponovi slepo: market-maker po neuspehu znova prebere knjigo, ker so cene morda zastarele.
 Omejitev prehoda (30 s) je daljša od proračuna vsake storitve za njene klice, zato počasna odvisnost konča z lastnim
 odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-gateway.md)).
@@ -77,7 +107,7 @@ omejen vir, ga ena ne more zasesti sama:
 | payments | trgovanje, portfelj | pologi in dvigi |
 | trading | seznam trgov, polog pri ponudniku (kredit se pripiše, ko trading spet teče) | nakupi, stanje |
 | posrednik NATS | vse zahteve; dogodki čakajo v izhodnih tabelah | odziv drugih storitev na dogodke (zamik) |
-| Keycloak | žetoni, ki že obstajajo (do 5 minut); tenants sprejema spremembe in jih uskladi pozneje | nova prijava; pridružitev prek deljene povezave, ko tenants nima veljavnega žetona za markets (`503 identity_provider_unavailable`) |
+| Keycloak | žetoni, ki že obstajajo (do 5 minut), tudi ko bi bilo treba ključe osvežiti; tenants sprejema spremembe in jih uskladi pozneje | nova prijava; pridružitev prek deljene povezave, ko tenants nima veljavnega žetona za markets (`503 identity_provider_unavailable`) |
 | audit | vse; audit dohiti zamujeno iz toka (30 dni) | branje in izvoz revizijske sledi (izvoz vrne `502` ali `503`, nikoli dela datoteke) |
 
 ## Analiza
@@ -93,6 +123,12 @@ omejen vir, ga ena ne more zasesti sama:
   Odklopnik, ki bi štel tudi odgovore o eni organizaciji, bi ustavil izvoz vsem; skrbnik, ki bi zasedel obe mesti, bi
   ustavil preverjanje vsem. Cena: koda mora ločiti odgovore o eni organizaciji od izpada storitve, drugo preverjanje
   iste organizacije pa mora počakati.
+- **Zavrnjen klic še ni zavrnjen dvig.** Dvig se zavrne samo, če tradingu ni bilo poslano nič (odprt odklopnik ali polna
+  pregrada pred prvim poskusom). Po poskusu brez odgovora bi bila bremenitev lahko že narejena, zato dvig ostane
+  `requested` in opravilo v ozadju vpraša znova z istim ključem.
+- **Hiter `503` namesto počasnega odgovora za vse.** Omejitev hkratnih zahtev nekaj klicateljev zavrne takoj, da so
+  ostali postreženi v običajnem času. Cena: odjemalec mora `Retry-After` upoštevati, meja pa mora biti pravilno
+  izbrana, zato je nastavitev.
 - **Ponovni poskus samo, kjer je varen.** Ponovitev neidempotentne operacije (izplačilo, nakup) lahko izplača ali
   kupi dvakrat. Zato imajo vse operacije, ki premikajo kredite, ključ idempotentnosti, in ponovi se le klic s ključem.
 - **Asinhronost kot izolacija.** Kar ni treba vedeti takoj, gre z dogodkom: izpad bralca ne ustavi objavitelja.
@@ -107,6 +143,19 @@ omejen vir, ga ena ne more zasesti sama:
   [14](14-upravljanje-s-konfiguracijo.md)) naredi, da payments zavrne nova izplačila. Dvig gre skozi `debited` →
   `failed` → `refunded`, krediti se vrnejo. Na dogodek `WithdrawalFailed` v dnevnikih je nastavljeno opozorilo
   ([19](19-centralizirano-belezenje.md)).
+- **Poskus z izpadi.** Prejšnja in nova različica storitve tenants sta na enem računalniku hkrati dobivali iste zahteve,
+  medtem ko smo jima jemali odvisnosti:
+
+  | Izpad | Prej | Zdaj |
+  |---|---|---|
+  | Keycloak ugasnjen, ključi potrebni osvežitve (50 zahtev) | 50 × `503` | 50 × `200` |
+  | Keycloak zamrznjen, ključi potrebni osvežitve (50 zahtev) | 50 × `503` po 3 s | 50 × `200`, najpočasnejša po 0,1 s |
+  | baza zamrznjena (200 zahtev) | 196 × `500`, 4 brez odgovora v 20 s | 200 × `503` z `Retry-After`, najpočasnejša po 6,1 s |
+  | baza pravkar znova zagnana (20 zahtev) | proces se je končal | 20 × `503`, čez 3 s spet `200` |
+
+- **Test celotne storitve med izpadi** (`tests/outages.test.ts` v tenants, audit, payments in payment-provider): zažene
+  storitev s sosedi, ki molčijo, zavračajo ali jih ni, brez Dockerja, zato teče v cevovodu. Opazi omejitev, ki je
+  napisana, a nikjer vklopljena.
 - Testi odklopnikov, ponovnih poskusov in časovnih omejitev z lažno uro; integracijski testi ponovljene dostave na
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine
