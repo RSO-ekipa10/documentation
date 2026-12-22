@@ -99,5 +99,9 @@ Za vsak nivo smo primerjali tri modele:
 
 - ResourceQuota in LimitRange za imenski prostor `prod`.
 - NetworkPolicy še ni preizkušena v gruči (zahteva omrežni vtičnik, ki politike uveljavlja).
+- Hrupni sosed: omejitve zahtev veljajo na naslov odjemalca, ne na organizacijo, zato lahko ena zelo dejavna
+  organizacija zasede vsa mesta storitve in ostale dobijo `503`.
+- Odhod organizacije ni avtomatiziran. Shema na najemnika ga olajša (izvoz in izbris ene sheme v vsaki bazi), postopka
+  za izbris in za obnovo ene same organizacije iz varnostne kopije pa še nimamo.
 - Nadzorne plošče Grafane že filtrirajo dnevnike in metrike po najemniku; s podatki dveh organizacij jih pokažemo po
   prvi namestitvi ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).

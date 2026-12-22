@@ -20,7 +20,7 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
 
 | Dogodek | Opravila | Kaj se zgodi |
 |---|---|---|
-| pull request | `test` | lint workflowov, `npm ci`, lint, preverjanje tipov, testi s pokritostjo, `helm lint` in preverjanje sheme charta z vrednostmi dev in prod, preverjanje, da vrednosti prod nimajo lokalnih naslovov, gradnja slike brez objave |
+| pull request | `test` | lint workflowov, `npm ci`, lint, preverjanje tipov, testi s pokritostjo, integracijski testi (tenants, payments, audit, identity), `helm lint` in preverjanje sheme charta z vrednostmi dev in prod, preverjanje, da vrednosti prod nimajo lokalnih naslovov, gradnja slike brez objave |
 | push v `main` | `test` → `build` → `deploy` | slika se zgradi enkrat in objavi na Docker Hub kot `sha-<commit>`; Helm namesti točno to sliko (po povzetku) v imenski prostor `prod` na AKS; `helm test` požene preizkus; neuspešen preizkus vrne prejšnjo različico |
 | ročni zagon | `deploy` | ponovno namesti sliko starejšega commita iz `main` brez gradnje |
 
@@ -29,6 +29,9 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
 - **Ena slika, ena različica.** Slika se zgradi samo enkrat, iz commita v `main`, in nosi njegov SHA. Namestitev
   uporabi povzetek (digest) te slike, zato v gruči teče točno to, kar je bilo testirano, in vrnitev na prejšnjo
   različico pomeni le namestitev starejšega SHA.
+- **Integracijski testi.** Storitev jih vklopi z vhodom `integration-tests: true` (od različice `v1.7.0`). Tečejo v
+  istem opravilu `test` za testi enot, na GitHubovem izvajalcu, in si sami zaženejo, kar potrebujejo: PostgreSQL 18,
+  NATS ali Keycloak v vsebniku. Padec ustavi pull request enako kot padec testa enote.
 - **Prijava v Azure brez gesla.** Opravilo `deploy` se v Azure prijavi z OIDC: GitHub izda kratkotrajen žeton za ta
   repozitorij in vejo `main`, Azure pa ga zamenja za dostop do gruče. V GitHubu ni shranjenega gesla za oblak.
 - **Varovala.** Namestitev teče v okolju `production`, ki dovoli samo vejo `main`. Dve namestitvi iste storitve ne
@@ -62,7 +65,7 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
 ## Analiza
 
 - **Skupni workflow namesto kopije v vsakem repozitoriju.** Sprememba cevovoda se naredi enkrat in velja za vse
-  storitve. Workflow ima oznake različic (zadnja je `v1.6.0`), da ga storitve lahko pripnejo in novo različico uvajajo
+  storitve. Workflow ima oznake različic (zadnja je `v1.7.0`), da ga storitve lahko pripnejo in novo različico uvajajo
   postopoma; zaenkrat ga kličejo z `@main`. Cena: storitev, ki
   potrebuje nekaj posebnega, mora to dodati kot vhod workflowa ali kot svoje dodatno opravilo.
 - **Namestitev ob vsakem pushu v `main` (continuous deployment)** namesto ročne izdaje: sprememb je veliko in so
@@ -71,6 +74,10 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
   števila potegov z deljenih naslovov.
 - **Pokritost 80 % kot pogoj.** Prag je v nastavitvah testov vsake storitve, zato ga cevovod uveljavi brez posebne
   logike.
+- **Integracijski testi kot korak, ne kot svoje opravilo.** Zahtevani pregled pull requesta (`pipeline / test`) ostane
+  isti, zato pravil repozitorijev ni bilo treba spreminjati, storitve pa jih vklapljajo postopoma. Napake v SQL,
+  migracijah in dogovoru s posrednikom ali Keycloakom najdejo le ti testi. Cena je čas: pri identity približno minuta
+  in pol na zagon, ker se Keycloak zaganja dlje kot baza.
 - **Predpogoji prek cevovoda** namesto ročne namestitve: CRD-ji in cert-manager so skupni vsej gruči, a jih namesti
   samo cevovod prehoda, ki jih potrebuje. Drug repozitorij, ki bi jih navedel še enkrat, bi jih ob vsaki namestitvi
   spreminjal sem in tja. Pin s sha256 ustavi zagon, če se je datoteka izdaje premaknila ali je bil chart objavljen
@@ -82,6 +89,8 @@ kratek `ci-cd.yml` z enim opravilom, ki ga pokliče in mu poda nastavitve (pot c
 - Zagoni cevovoda, na primer [tenants/actions](https://github.com/RSO-ekipa10/tenants/actions): `pipeline / test`
   in `pipeline / build` uspešna, `pipeline / deploy` preskočen.
 - Slike na Docker Hub z oznako `sha-<commit>`.
+- identity: korak `Integration tests` v [pull requestu #11](https://github.com/RSO-ekipa10/identity/pull/11) zažene
+  pravi Keycloak in v njem preveri registracijo s potrditvijo naslova, prijavo in izbiro organizacije.
 - gateway: `pipeline / test` v vsakem pull requestu prenese CRD-je Gateway API, cert-manager in Traefik, preveri
   njihove sha256 in jih preveri proti shemam; `chart-rules / test` preveri, da je različica Traefika enaka v obeh
   workflowih.
