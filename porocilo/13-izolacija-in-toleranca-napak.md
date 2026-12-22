@@ -53,8 +53,10 @@ Pregrada je zunaj odklopnika: knjižnica zavrnitev znotraj njega v polodprtem st
 Števila so nastavitve (`OUTGOING_*`), ne konstante v kodi.
 
 **Vhod v storitev.** Storitev obdeluje največ 100 zahtev hkrati; naslednjo takoj zavrne s `503 overloaded` in
-`Retry-After`, prav tako kadar zanka dogodkov zaostaja za več kot 500 ms. Zahteva zasede mesto šele, ko je prispela v
-celoti, zato ga napol poslana ne drži. Preverjanji zdravja nista nikoli zavrnjeni.
+`Retry-After`, prav tako kadar zanka dogodkov zaostaja za več kot 500 ms. V tenants, payments in audit sme ena
+organizacija zasesti največ polovico teh mest, naslednja njena zahteva dobi `429` ([10](10-vecnajemnistvo.md)).
+Zahteva zasede mesto šele, ko je prispela v celoti, zato ga napol poslana ne drži. Preverjanji zdravja nista nikoli
+zavrnjeni.
 
 **Baza.** Poizvedba ima 5 s, neaktivna transakcija najmanj 10 s. PostgreSQL to omejitev uveljavlja sam, zato
 zamrznjena baza ne uveljavi ničesar: gonilnik po dodatni sekundi obupa in povezavo zapre. Nedosegljiva ali zasedena baza
