@@ -61,8 +61,12 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   tok obdrži sporočilo, in čas, ko izhodna tabela obdrži objavljeno vrstico. Storitev tok nastavi ob povezavi, zato
   spremenjeno vrednost prevzame tudi obstoječi tok. Vse storitve, ki objavljajo, imajo isto vrednost, zato storitev,
   nameščena pozneje, še najde starejše dogodke, predvsem `TenantCreated`.
-- **Časovne omejitve klicev so nastavitve.** tenants ima `KEYCLOAK_TIMEOUT_MS` in `MARKETS_TIMEOUT_MS` (privzeto 3 s,
-  od 100 ms do 60 s) za en poskus klica ([13](13-izolacija-in-toleranca-napak.md)). `MARKETS_TIMEOUT_MS` velja samo
+- **Meje odpornosti so nastavitve.** Število hkratnih klicev, poskusi, premori in odklopnik (`OUTGOING_*`), hkratne
+  zahteve (`MAX_REQUESTS_IN_FLIGHT`) in čas poizvedbe (`DATABASE_STATEMENT_TIMEOUT_MS`) so v vrednostih charta; storitev
+  jih ob zagonu preveri in se z vrednostjo zunaj meja ne zažene ([13](13-izolacija-in-toleranca-napak.md)).
+- **Časovne omejitve klicev so nastavitve.** tenants ima `KEYCLOAK_TIMEOUT_MS` in `MARKETS_TIMEOUT_MS`, payments
+  `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS` in `KEYCLOAK_TIMEOUT_MS` (privzeto 3 s, od 100 ms do 60 s) za en poskus
+  klica. `MARKETS_TIMEOUT_MS` velja samo
   za vprašanje storitvi markets; žeton storitve zanj tenants dobi prej, pod `KEYCLOAK_TIMEOUT_MS`. Vrata metrik `METRICS_PORT`
   (privzeto 9464) ne smejo biti enaka vratom API-ja; chart se z enakimi vrati ne izriše.
 
