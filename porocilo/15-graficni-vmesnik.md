@@ -43,7 +43,8 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 
 - **Prijava.** Tok avtorizacijske kode s PKCE (S256) pri realmu `chance`, javni odjemalec `web`, knjižnica
   oidc-client-ts. Žetoni so v `sessionStorage`, nikoli v `localStorage`; žeton dostopa velja 5 minut in se obnovi z
-  žetonom za osvežitev.
+  žetonom za osvežitev. Sejo konča samo zavrnjena obnova. Če Keycloak ne odgovori, se obnova ponovi (do petkrat v
+  zadnji minuti žetona, premori z naključnim odmikom), stran, naložena med izpadom, pa sejo ohrani za naslednji poskus.
 - **Registracija.** Na strani za prijavo je ob gumbu *Sign in* še *Create account*: ista zahteva s parametrom
   `prompt=create`, za katerega Keycloak namesto prijave odpre svoj obrazec za registracijo, zato aplikacija nima
   svoje strani za registracijo. Povezavo iz pošte program za pošto navadno odpre v novem zavihku. Keycloak tam potrdi
@@ -71,6 +72,9 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   in žetoni pa ne gredo na drug izvor.
 - **Klici API.** En odjemalec doda žeton, prebere napake RFC 9457 in jih pokaže z razlogom in nasvetom (premalo
   kreditov s povezavo na denarnico, ustavljena organizacija, ...). Obrazci preverijo meje iz pogodb, preden pošljejo.
+- **Nič ne čaka v nedogled.** Klic API ima 35 s (prehod odgovori po 30 s), izvoz 240 s, zahteva k ponudniku identitet in
+  branje `config.json` 10 s; nato stran pove, kaj ni odgovorilo, in ponudi nov poskus. Stran, ki se pri izrisu pokvari,
+  zamenja sporočilo, meni in druge strani delajo naprej.
 - **Denar.** Zneski pridejo v mikroenotah (1 kredit = 1 000 000) in se izpišejo s celoštevilsko aritmetiko, nikoli
   prek števil s plavajočo vejico, z dvema decimalkama in zaokroženi navzdol, da nikoli ne kažejo več, kot je na
   računu. Nakup pošlje ključ idempotentnosti in najvišjo povprečno ceno (ponudba + 1 %), zato trading nakup zavrne,
@@ -121,6 +125,9 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - Preklop organizacije: `tests/auth-context.test.tsx` in `tests/oidc.test.ts` (zavrnjen preklop z obnovljeno sejo in
   sporočilom, `invalid_scope`, katere napake se tiho obdržijo), `tests/organizations.test.tsx` (ena prijava, ko
   pridružitev prestavlja sejo).
+- Izpadi: `tests/renewal.test.ts` in `tests/auth-context.test.tsx` (obnova seje med izpadom, konec samo ob zavrnitvi),
+  `tests/api-client.test.ts` in `tests/config.test.ts` (časovne omejitve), `tests/page-boundary.test.tsx` (pokvarjena
+  stran), `tests/wallet.test.tsx` (en dvig in en polog ob dvojnem kliku, isti ključ po izgubljenem odgovoru).
 - Revizijska sled: `tests/audit.test.tsx` (seznam, podrobnosti, kazalec, filter, preverjanje verige in `verify_busy`)
   in `tests/audit-export.test.tsx` (nastavitev, zahteva s filtrom in žetonom, ime datoteke, napake, fokus).
 - Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,

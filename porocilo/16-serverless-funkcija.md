@@ -37,6 +37,8 @@ funkcija   --GET /v1/audit?...&limit=100&cursor=...  isti žeton, X-Correlation-
   privzeto 50 000). Vsaka stran ima časovno omejitev, ponovni poskus z naraščajočim čakanjem samo ob napaki omrežja,
   časovni omejitvi in odgovorih `502`, `503`, `504`, spoštuje `Retry-After` in gre skozi odklopnik, skupen vsem
   izvozom instance. Preusmeritev ne sledi, ker bi žeton nesla na drug naslov.
+- **Največ 10 izvozov hkrati na instanco** (`EXPORT_CONCURRENCY`). Izvoz drži vso datoteko v pomnilniku, zato je
+  naslednji takoj zavrnjen s `503 overloaded` in `Retry-After`, preden se vpraša audit. Zavrnitev ne šteje za odklopnik.
 - **Odgovor o eni organizaciji.** `503 tenant_not_ready` pomeni, da dnevnik organizacije še ne obstaja, ne da audit
   ne deluje. Izvoz ga ne ponovi in ga ne šteje v odklopnik, ampak takoj vrne `503 upstream_unavailable` z
   `Retry-After` storitve audit, namesto da bi instanco držal med čakanjem. `503` storitve same
