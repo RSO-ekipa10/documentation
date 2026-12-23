@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 5 | ◐ charti so, v gruči še niso nameščeni |
+| ne | 5 | ◐ charti so, osem od štirinajstih preizkušenih v lokalnem Kubernetesu, v AKS še niso nameščeni |
 
 ## Zahteva
 
@@ -12,40 +12,74 @@ Uporabite Helm Charts za upravljanje namestitev Kubernetes.
 |---|---|---|
 | Helm charti za mikrostoritve | ✓ | mapa `helm/` v vsakem repozitoriju |
 | Konfiguracija za okolji dev in prod | ✓ | `values.yaml`, `values-dev.yaml`, `values-prod.yaml` |
-| Namestitev in posodobitev s Helm | ◐ | `helm upgrade --install` v namestitvenem koraku cevovoda; v gruči še ni tekel |
+| Namestitev in posodobitev s Helm | ◐ | Argo CD chart izriše s Helmom in ga uveljavi; preizkušeno v lokalnem Kubernetesu, v AKS še ne |
 
 ## Kaj smo naredili
 
 Vsaka storitev in vsak del platforme ima svoj chart. Chart storitve ustvari Deployment, Service, ConfigMap,
-NetworkPolicy in preizkus `helm test`, ki pokliče sondo zdravja. Deli platforme okrog uradnih chartov dodajo svoje
-nastavitve: broker okrog uradnega charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus in Grafana,
-gateway ob chartih Traefik in cert-manager, ki ju z vrednostmi iz repozitorija namesti cevovod.
+NetworkPolicy in preizkus, ki pokliče sondo zdravja. Deli platforme okrog uradnih chartov dodajo svoje nastavitve:
+broker okrog uradnega charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus in Grafana, gateway ob
+chartih Traefik in cert-manager.
+
+V gručo charte namesti Argo CD. Ukaza `helm upgrade` za storitve ne poganja nihče: Argo CD chart izriše s Helmom,
+uveljavi izid in požene preizkus ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Tudi seznam vsega, kar teče, je majhen
+chart: mapa `apps/` v repozitoriju [deployments](https://github.com/RSO-ekipa10/deployments) za vsako storitev naredi
+eno aplikacijo Argo CD.
 
 ## Kako deluje
 
+**Namestitev in posodobitev brez ukaza `helm upgrade`.** Chart, vrednosti in izrisani objekti so isti. Drugo je, kdo
+požene Helm in kje je zapisana zgodovina:
+
+| Z ukazi Helm | Pri nas |
+|---|---|
+| `helm upgrade --install -f values-prod.yaml --set-string ...` | Argo CD izriše chart z `values-prod.yaml` in parametri iz `apps/versions/<storitev>.yaml` ter uveljavi izid |
+| nova različica: isti ukaz z drugimi vrednostmi | nov commit v `deployments`, ki ga zapiše cevovod storitve |
+| `--wait` | Argo CD počaka, da so novi podi pripravljeni, največ pet minut |
+| `helm test` | isti pod s preizkusom, ki ga Argo CD požene po vsaki uskladitvi |
+| `helm history` | zgodovina datoteke `apps/versions/<storitev>.yaml` v Gitu |
+| `helm rollback` | commit, ki vrne prejšnjo datoteko; po neuspelem preizkusu ga naredi workflow `rollout` |
+
+V gruči zato ni izdaj Helm: `helm list` pokaže samo Argo CD, ki ga namestimo neposredno s Helmom
+([`argocd/install.sh`](https://github.com/RSO-ekipa10/deployments/blob/main/argocd/install.sh)). Zahtevo razumemo kot
+pakiranje, vrednosti po okoljih ter namestitev in posodobitev iz chartov; vse to dela Helm. Če bi zahteva pomenila
+izdajo Helm v gruči, je pri storitvah ni.
+
+**Charti ostajajo uporabni tudi brez Argo CD.** Preizkus in opravilo za postavitev baz imata obe anotaciji, za Helm in
+za Argo CD. Skupni cevovod ohranja tudi opravilo `deploy`, ki chart namesti neposredno s `helm upgrade` in
+`helm test`. Noben repozitorij ga ne uporablja; za vrnitev na ta način bi storitev potrebovala še svojo prijavo v
+Azure.
+
+**Zgradba chartov.**
+
 - **Vrednosti po okoljih.** `values.yaml` ima privzete vrednosti, `values-dev.yaml` in `values-prod.yaml` le razlike:
-  v razvoju na primer brez NetworkPolicy in z manj pomnilnika, v produkciji z NetworkPolicy, javnim naslovom in
-  stopnjo beleženja `info`. Vsaka vrednost ima v komentarju razlog.
+  v razvoju na primer brez NetworkPolicy in z manj pomnilnika, v produkciji z NetworkPolicy in stopnjo beleženja `info`.
+  Vsaka vrednost ima v komentarju razlog. Javni naslov v `values-prod.yaml` manjka namenoma: doda ga cevovod ob izdaji
+  ([14](14-upravljanje-s-konfiguracijo.md)).
 - **Shema vrednosti.** `values.schema.json` zavrne neznane ključe in napačne vrednosti (na primer sliko brez
-  povzetka ali geslo namesto imena ključa), preden Helm sploh kaj izriše. Skripta `schema-refusals.sh` preveri, da
-  shema napačne vrednosti res zavrne.
-- **Slika po povzetku.** Deployment uporabi `repository@digest`, ko je povzetek nastavljen; cevovod ga nastavi na
-  sliko, ki jo je pravkar zgradil.
+  povzetka ali geslo namesto imena ključa), preden Helm sploh kaj izriše. Pri database skripta `schema-refusals.sh`
+  preveri, da shema napačne vrednosti res zavrne.
+- **Slika po povzetku.** Deployment uporabi `repository@digest`, ko je povzetek nastavljen; cevovod ga zapiše v
+  različico za sliko, ki jo je pravkar zgradil.
 - **Viri.** Vsak zabojnik ima zahtevo (request) za CPU in pomnilnik ter omejitev pomnilnika; omejitve CPU ni, ker bi
   samo upočasnjevala.
 - **Replike in prekinitve.** Chart prehoda v produkciji zažene dve repliki oauth2-proxy in takrat doda
   PodDisruptionBudget (`minAvailable: 1`) ter posodablja brez dodatnega poda (`maxSurge: 0`, `maxUnavailable: 1`); z
   eno repliko najprej zažene novi pod. Traefik dobi isto prek vrednosti uradnega charta. Na majhnem vozlišču tretji
   pod med posodobitvijo ne bi imel prostora ([23](23-api-gateway.md)).
-- **Namestitev.** Cevovod požene `helm upgrade --install --rollback-on-failure --wait` in nato `helm test`. Neuspešen
-  preizkus vrne izdajo na prejšnjo revizijo (`helm rollback`).
+- **Podatki preživijo napako v Gitu.** Pri `database`, `broker` in `observability` Argo CD objektov nikoli ne izbriše,
+  tudi če kdo odstrani njihovo datoteko z različico. V lokalnem preizkusu sta po odstranitvi aplikacije `database`
+  strežnik in njegov disk ostala.
 
 ## Analiza
 
 - **Helm namesto golih manifestov ali Kustomize.** Goli manifesti bi za dve okolji pomenili podvojene datoteke.
-  Kustomize prekrije manifeste brez predlog, nima pa izdaj, zgodovine revizij in vrnitve, ki jih Helm da z ukazom
-  `helm rollback`, niti preizkusov `helm test`. Uradne komponente (NATS, Traefik, Loki, Prometheus, Grafana) se tako
-  ali tako razširjajo kot charti.
+  Kustomize prekrije manifeste brez predlog, nima pa parametrov in sheme, ki bi napačno vrednost zavrnila. Uradne
+  komponente (NATS, Traefik, Loki, Prometheus, Grafana) se tako ali tako razširjajo kot charti.
+- **Argo CD namesto izdaj Helm.** Odpovedali smo se `helm history` in `helm rollback`, zgodovina in vrnitev pa sta zdaj
+  commita, ki ju vidi vsak brez dostopa do gruče. Namestitev tudi ni vezana na to, da gruča teče v trenutku
+  združitve. Flux bi izdaje Helm ohranil; ostaja izhod, če bi jih potrebovali. Cena: preizkus potrebuje še anotacijo
+  za Argo CD, brez katere ne bi tekel, zato jo cevovod zahteva.
 - **Uradni charti kot odvisnosti** namesto lastnih manifestov za NATS ali Loki: posodobitev je sprememba različice v
   `Chart.yaml`, mi pa vzdržujemo le svoje vrednosti. Odvisnosti so pripete na točno različico in shranjene v
   repozitoriju, zato cevovod ne potrebuje omrežja zanje.
@@ -53,15 +87,23 @@ gateway ob chartih Traefik in cert-manager, ki ju z vrednostmi iz repozitorija n
 
 ## Dokazi
 
-- `helm lint` in `helm template` z vrednostmi dev in prod v vsakem pull requestu.
+- `helm lint` in `helm template` z vrednostmi dev in prod v vsakem pull requestu storitve.
+- Workflow [`check`](https://github.com/RSO-ekipa10/deployments/actions/workflows/check.yml) v `deployments` ob vsaki
+  izdani različici izriše vse aplikacije z istimi charti, commiti in parametri kot Argo CD in jih preveri proti shemam
+  Kubernetes.
+- Namestitev, posodobitev in vrnitev chartov z Argo CD v lokalnem Kubernetesu: tabela v
+  [6. Cevovod CI/CD](06-cevovod-ci-cd.md#dokazi).
 - gateway: `tests/drift/replicas.test.ts` izriše chart z vrednostmi prod in preveri dve repliki oauth2-proxy,
   PodDisruptionBudget, ki izbere natanko njune pode, in posodobitev brez presežka; z vrednostmi dev in privzetimi eno
   repliko brez PodDisruptionBudget. Za Traefik preveri iste nastavitve v vrednostih uradnega charta.
 - Charti: [tenants/helm](https://github.com/RSO-ekipa10/tenants/tree/main/helm),
   [broker/helm](https://github.com/RSO-ekipa10/broker/tree/main/helm),
-  [observability/helm](https://github.com/RSO-ekipa10/observability/tree/main/helm).
+  [observability/helm](https://github.com/RSO-ekipa10/observability/tree/main/helm),
+  [deployments/apps](https://github.com/RSO-ekipa10/deployments/tree/main/apps).
 
 ## Omejitve in naslednji koraki
 
 - Prva namestitev in posodobitev v gruči AKS ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
+- Šest chartov (broker, markets, trading, market-data, market-maker, observability) še nima anotacije za Argo CD, zato
+  njihovih različic v `deployments` še ni.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.

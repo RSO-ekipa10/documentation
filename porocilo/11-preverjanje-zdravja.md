@@ -16,7 +16,8 @@ Implementirajte preverjanja zdravja za mikrostoritve.
 ## Kaj smo naredili
 
 Vsaka storitev ima tri ločene sonde, vsaka odgovarja na drugo vprašanje. Charti jih povežejo s sondami Kubernetes,
-`helm test` pa po vsaki namestitvi pokliče sondo zdravja.
+preizkus iz charta pa po vsaki namestitvi pokliče sondo pripravljenosti prek Service. Od nje je odvisno, ali nova
+različica ostane ali se vrne prejšnja ([6](06-cevovod-ci-cd.md)).
 
 | Sonda | Vprašanje | Kaj preveri | Posledica neuspeha |
 |---|---|---|---|
@@ -51,8 +52,10 @@ sonde svojih uradnih slik.
 ## Dokazi
 
 - Testi končnih točk v vsaki storitvi (tudi odgovor 503 med zaustavitvijo, preizkušen z lažno uro).
-- `helm template` pokaže sonde v Deploymentu; `helm test` jih pokliče po namestitvi.
+- `helm template` pokaže sonde v Deploymentu.
+- V lokalnem Kubernetesu je Argo CD na sonde čakal pri vsaki namestitvi: pod s sliko, ki ne obstaja, nikoli ni postal
+  pripravljen in prometa ni dobil, stari pod je stregel naprej.
 
 ## Omejitve in naslednji koraki
 
-- Obnašanje sond ob posodobitvi in izpadu baze preverimo v gruči po prvi namestitvi.
+- Obnašanje sond ob posodobitvi in izpadu baze preverimo v gruči AKS po prvi namestitvi.
