@@ -22,8 +22,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 | Skupina | Primeri | Vir v gruči | Sprememba |
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
-| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | ponovni zagon poda (samodejno ob spremembi) |
-| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED` in `SPREAD_MICRO` (market-maker) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v približno minuti |
+| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
+| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED` in `SPREAD_MICRO` (market-maker) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 
 ## Kako deluje
 
@@ -35,24 +35,36 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   nato jo nadzoruje in vsakih nekaj sekund prebere znova. Napačna vrednost obdrži veljavno in se zapiše kot
   opozorilo. Varnostno stikalo bota je izjema: napačna ali prazna vrednost `QUOTING_ENABLED` bota ustavi, nikoli ga
   ne zažene.
-- **Sprememba v gruči.** `helm upgrade ... --set-string runtime.SPREAD_MICRO=40000` spremeni le ConfigMap izvajanja;
-  kubelet osveži priklopljeno datoteko, storitev jo prebere, pod se ne zažene znova. Trajna sprememba gre v
-  `values-prod.yaml` prek pull requesta.
-- **Skrivnosti.** Cevovod organizacijsko skrivnost `PAYMENTS_ENV` (vrstice `KLJUČ=vrednost`) zapiše v Secret
-  `payments-env`, zgoščeno vrednost pa v anotacijo poda, zato se podi znova zaženejo natanko ob spremembi.
+- **Sprememba v gruči.** Ključ izvajanja se spremeni v repozitoriju
+  [deployments](https://github.com/RSO-ekipa10/deployments), v datoteki `apps/values.yaml`, na primer:
+
+  ```yaml
+  services:
+    payments: { settings: { "runtime.logLevel": debug, "runtime.forcePayoutFailure": true } }
+  ```
+
+  Argo CD spremeni le ConfigMap izvajanja, kubelet osveži priklopljeno datoteko, storitev jo prebere, pod se ne zažene
+  znova in različica storitve ostane ista. Ročna sprememba v gruči ne obstane, ker jo Argo CD razveljavi.
+- **Skrivnosti.** Workflow `cluster` ob vklopu gruče organizacijsko skrivnost `PAYMENTS_ENV` (vrstice
+  `KLJUČ=vrednost`) zapiše v Secret `payments-env`. Skrivnosti vidi samo repozitorij `deployments`, ne repozitoriji
+  storitev. Ko se katera spremeni, isti workflow z izbiro `secrets` zapiše nove vrednosti, znova zažene samo storitve,
+  pri katerih so drugačne, in počaka, da spet odgovarjajo. Primerja zgoščene vrednosti; nobene vrednosti ne izpiše.
+- **Vrednosti, prebrane samo enkrat.** Keycloak skrivnosti odjemalcev, pošto, odjemalca Google in gesla skrbnikov
+  prebere ob prvem uvozu realma, PostgreSQL geslo glavnega uporabnika pa ob prvem zagonu na praznem disku. Pozneje jih
+  je treba najprej zamenjati v njiju; workflow na to opozori, ko se katera od njih spremeni.
 - **Spletni vmesnik** pred zagonom prebere `/config.json`, ki ga nginx streže ob datotekah aplikacije; ista slika
   tako teče z vsakim izdajateljem žetonov.
 - **Meje vrednosti** so v kodi in v `values.schema.json` charta enake, zato napačno vrednost zavrne že `helm`.
 - **Javni naslovi iz cevovoda.** Vrednosti, ki so odvisne od javnega gostitelja (izdajatelj žetonov `AUTH_ISSUER` v
   tenants, payments in audit, strani za vrnitev s plačila v payments, Keycloakova `KC_HOSTNAME` in `CHANCE_WEB_URL`),
-  so v `values-prod.yaml` namenoma prazne. Cevovod jih izpolni iz organizacijske spremenljivke `PUBLIC_HOST`: `ci-cd.yml`
-  storitve jih našteje kot predloge (`env.AUTH_ISSUER=https://{host}/realms/chance`). Pull request z njimi preveri tudi
-  produkcijske vrednosti charta, kjer spremenljivka ni vidna, pa z nadomestnim gostiteljem `public-host.invalid`.
-  Izdaja brez njih se ne zažene, namesto da bi vsak žeton zavrnila z 401 ali izdajala žetone in preusmeritve za
-  localhost. Prehod iz iste spremenljivke dobi `hostname` (poslušalec, poti, certifikat in izdajatelj žetonov).
-- **Kontakt ACME iz skrivnosti.** Kontaktni naslov računa Let's Encrypt prehod dobi iz organizacijske skrivnosti
-  `ACME_EMAIL` prek vhoda `secret-values` ([6](06-cevovod-ci-cd.md)): v javnem repozitoriju in v dnevnikih zagonov ga
-  ni, prazen pa ustavi namestitev.
+  so v `values-prod.yaml` namenoma prazne. Cevovod jih ob izdaji izpolni iz organizacijske spremenljivke `PUBLIC_HOST`
+  in zapiše v datoteko z različico: `ci-cd.yml` storitve jih našteje kot predloge
+  (`env.AUTH_ISSUER=https://{host}/realms/chance`). Pull request z njimi preveri tudi produkcijske vrednosti charta,
+  kjer spremenljivka ni vidna, pa z nadomestnim gostiteljem `public-host.invalid`. Različica brez njih se ne zažene,
+  namesto da bi vsak žeton zavrnila z 401 ali izdajala žetone in preusmeritve za localhost. Prehod iz iste
+  spremenljivke dobi `hostname` (poslušalec, poti, certifikat in izdajatelj žetonov).
+- **Račun Let's Encrypt nima kontaktnega naslova.** Naslov ni obvezen, izdana različica pa je javna, zato bi bil
+  osebni podatek viden vsem.
 - **Skrivnosti prehoda kot datoteke.** oauth2-proxy Secret `gateway-env` priklopi kot datoteke v `/run/secrets/app`
   (ena na ključ, samo za branje), njegova ConfigMap pa navede le poti (`OAUTH2_PROXY_CLIENT_SECRET_FILE`,
   `OAUTH2_PROXY_COOKIE_SECRET_FILE`). Skrivnosti tako niso v okolju procesa, kjer bi jih pokazal `kubectl describe`
@@ -77,21 +89,24 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   parametri bota), zato uporabimo nadzorovano datoteko iz ConfigMap. Ostale nastavitve se ne spreminjajo med
   delovanjem in ponovni zagon poda je zanje varnejši (vse se prebere enkrat in preveri skupaj).
 - **Datoteka iz ConfigMap namesto konfiguracijskega strežnika.** Strežnik (na primer etcd ali Consul) bi bil še ena
-  komponenta, ki mora teči, in še ena točka odpovedi. ConfigMap Kubernetes že ima, sprememba pa gre skozi Helm in Git
-  kot vse ostalo.
-- **Skrivnosti ločeno.** Skrivnosti niso v vrednostih charta (javni repozitorij) in ne v stanju Terraforma; cevovod
-  jih zamaskira v dnevniku namestitve. Kubernetes Secret je le kodiran, ne šifriran; varnejša nadgradnja je Azure Key
-  Vault prek identitete delovne obremenitve.
-- **Keycloak skrivnosti obdrži v okolju** (`envFrom`), čeprav naj storitve Secret berejo kot datoteke
-  ([6](06-cevovod-ci-cd.md)). Njegove možnosti (`KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`) nimajo oblike
-  `*_FILE`, uvoz realma pa označbe `${...}` napolni samo iz okolja. Vstopni skript, ki bi datoteke prebral in izvozil,
-  bi vrednosti vrnil v okolje strežnika in ne bi pridobil ničesar. Keycloakov trezor datotek bi lahko hranil geslo
-  pošte in skrivnost Googla, ne pa možnosti in označb uvoza, zato bi skrivnosti razdelil na dva načina.
+  komponenta, ki mora teči, in še ena točka odpovedi. ConfigMap Kubernetes že ima, sprememba pa gre skozi Git in Argo CD
+  kot vse ostalo. Cena: sprememba je pull request, ne en sam ukaz, zato pa ostane zapisano, kdo jo je naredil in kdaj.
+- **Skrivnosti ločeno.** Skrivnosti niso v vrednostih charta (javni repozitorij) in ne v stanju Terraforma; workflow
+  `cluster` vsako vrednost zamaskira v svojem dnevniku. Kubernetes Secret je le kodiran, ne šifriran; varnejša
+  nadgradnja je Azure Key Vault prek identitete delovne obremenitve.
+- **Keycloak skrivnosti obdrži v okolju** (`envFrom`), čeprav naj storitve Secret berejo kot datoteke (oauth2-proxy in
+  PostgreSQL jih že, storitve preidejo na datoteke s svojimi naslednjimi spremembami). Njegove možnosti
+  (`KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`) nimajo oblike `*_FILE`, uvoz realma pa označbe `${...}` napolni
+  samo iz okolja. Vstopni skript, ki bi datoteke prebral in izvozil, bi vrednosti vrnil v okolje strežnika in ne bi
+  pridobil ničesar. Keycloakov trezor datotek bi lahko hranil geslo pošte in skrivnost Googla, ne pa možnosti in
+  označb uvoza, zato bi skrivnosti razdelil na dva načina.
 - **Javni naslov kot spremenljivka organizacije** namesto zapisa v `values-prod.yaml`: naslov se zamenja na enem
-  mestu za vse storitve, pull request pa vseeno preveri izrisane vrednosti. Cena: produkcijske vrednosti v
-  repozitoriju niso popolne; kdor namesti brez cevovoda, mora naslove podati sam.
+  mestu za vse storitve, pull request pa vseeno preveri izrisane vrednosti. Cena: produkcijske vrednosti v repozitoriju
+  storitve niso popolne; popolne so šele z datoteko z različico v `deployments`, nov naslov pa pride v gručo z naslednjo
+  izdajo storitve.
 - **Preveri vse, ustavi takoj.** Storitev z napačno nastavitvijo se ne zažene, namesto da bi delovala napol (na primer
-  vsak žeton zavrnila z 401). Sonda zagona tako pokaže napako ob namestitvi, cevovod pa izdajo vrne.
+  vsak žeton zavrnila z 401). Sonda zagona tako pokaže napako ob namestitvi, stari pod streže naprej, workflow
+  `rollout` pa vrne prejšnjo različico ([6](06-cevovod-ci-cd.md)).
 
 ## Dokazi
 
@@ -102,6 +117,10 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [trading](https://github.com/RSO-ekipa10/trading#configuration),
   [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration).
 - Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro).
+- Lokalni Kubernetes z Argo CD: `runtime.logLevel` in `runtime.forcePayoutFailure` storitve payments sta bila
+  spremenjena prek `apps/values.yaml`. ConfigMap je dobila novi vrednosti, storitev ju je prevzela med delovanjem
+  (zapis `The runtime configuration changed` v dnevniku), pod je ostal isti, brez ponovnega zagona. Sprememba skrivnosti
+  je znova zagnala samo storitev, ki ji pripada.
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
   nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
   ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.
@@ -109,4 +128,5 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 ## Omejitve in naslednji koraki
 
 - Skupna tabela parametrov vseh storitev v tem poročilu.
-- Prikaz spremembe ključa izvajanja v gruči po prvi namestitvi.
+- Prikaz spremembe ključa izvajanja v gruči AKS po prvi namestitvi, z učinkom v spletnem vmesniku (neuspeli dvig in
+  povračilo).

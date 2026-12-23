@@ -94,10 +94,10 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   le z `https`, `config.json` pa navaden `http` le za `localhost`. Brez nastavitve se stran ne spremeni.
 - **Tipkovnica.** Obrazec ali vprašanje, ki nadomesti gumb, dobi fokus in ga ob preklicu, tipki Escape ali odgovoru
   vrne, zato fokus nikoli ne skoči na začetek strani.
-- **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, nginx brez pravic root jo streže. Datoteke z
-  zgoščeno vrednostjo v imenu se hranijo v predpomnilniku eno leto, `index.html` in `config.json` se vedno preverita.
-  Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript. Izvor funkcije za izvoz se
-  doda v `connect-src` ob zagonu vsebnika, samo če je nastavljen.
+- **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, uradna slika nginx jo streže brez pravic root.
+  Datoteke z zgoščeno vrednostjo v imenu se hranijo v predpomnilniku eno leto, `index.html` in `config.json` se vedno
+  preverita. Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript. Izvor funkcije za
+  izvoz se doda v `connect-src` ob zagonu vsebnika, samo če je nastavljen.
 
 ## Analiza
 

@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| dodatno | 8 | ✓ narejeno in preizkušeno lokalno |
+| dodatno | 8 | ✓ narejeno in preizkušeno lokalno, v AKS še ne |
 
 ## Zahteva
 
@@ -12,10 +12,10 @@ Implementirajte API Gateway za centralizirano upravljanje dostopa do mikrostorit
 |---|---|---|
 | Prehod kot enotna vstopna točka na robu gruče | ✓ | Traefik v3, repozitorij [gateway](https://github.com/RSO-ekipa10/gateway) |
 | Usmerjanje L7 po gostitelju ali poti | ✓ | HTTPRoute za vsako storitev, po predponi poti |
-| Terminacija TLS | ✓ | cert-manager, certifikat Let's Encrypt (HTTP-01) |
+| Terminacija TLS | ✓ | cert-manager; lokalno s samopodpisanim certifikatom, v AKS z Let's Encrypt (HTTP-01) |
 | Avtentikacija in avtorizacija prek prehoda | ✓ | oauth2-proxy prek ForwardAuth: žeton in groba vloga za vsako pot |
 | Dodatna funkcionalnost (rate limiting, ...) | ✓ | omejevanje števila zahtev z glavo `RateLimit-Policy`, odstranjevanje glav, varnostne glave, časovne omejitve do storitev, metrike |
-| Delovanje z več storitvami prek URL-jev | ✓ | preizkus v Dockerju; v gruči po prvi namestitvi |
+| Delovanje z več storitvami prek URL-jev | ✓ | preizkus v Dockerju in v lokalnem Kubernetesu; v AKS po prvi namestitvi |
 
 ## Kaj smo naredili
 
@@ -39,20 +39,26 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   ponudnika.
 - **Veriga koraka za pot z žetonom.**
   1. `strip-identity`: odstrani glave zahteve, ki poimenujejo klicatelja, da jih klicatelj ne more ponarediti.
-  2. `headers`: odgovor dobi `Cache-Control: private, no-store`, tudi odgovori 401, 403 in 429 kasnejših korakov.
-  3. `policy-*`: odgovor dobi glavo `RateLimit-Policy` z omejitvijo razreda v obliki osnutka IETF za te glave
+  2. `hsts`: odgovor dobi `Strict-Transport-Security` za pol leta. Brskalnik po prvem obisku ne poskusi več navadnega
+     HTTP, zato njegovih zahtev ni mogoče prestreči nešifriranih. Traefik glavo pošlje samo prek HTTPS.
+  3. `headers`: odgovor dobi `Cache-Control: private, no-store`, tudi odgovori 401, 403 in 429 kasnejših korakov.
+  4. `policy-*`: odgovor dobi glavo `RateLimit-Policy` z omejitvijo razreda v obliki osnutka IETF za te glave
      (`"api";q=50;w=1` je 50 zahtev v oknu ene sekunde), tudi odgovora 401 in 429.
-  4. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
-  5. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
+  5. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
+  6. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
      vlogo skrbnika platforme, kjer je zahtevana.
 - **Zavrnjeno.** `/v1/internal`, `/admin` in `/realms/master` vedno vrnejo `403` (`deny-all`): notranji API-ji,
   skrbniška konzola Keycloaka in glavni realm so dosegljivi le znotraj gruče.
 - **TLS.** cert-manager pridobi certifikat Let's Encrypt prek izziva HTTP-01 skozi isti Gateway; HTTP se preusmeri
-  na HTTPS. Javni gostitelj pride iz spremenljivke organizacije `PUBLIC_HOST`, kontaktni naslov računa ACME iz
-  skrivnosti `ACME_EMAIL` ([14](14-upravljanje-s-konfiguracijo.md)).
-- **Namestitev.** Cevovod pred chartom prehoda namesti CRD-je Gateway API v1.6.3, cert-manager v1.21.3 in Traefik,
-  vse pripete na različico in sha256 ([6](06-cevovod-ci-cd.md)). Gateway API ostaja na v1.6.3, ker Traefik 3.7
-  dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega Secreta, ne spremenljivke okolja.
+  na HTTPS. Javni gostitelj pride iz spremenljivke organizacije `PUBLIC_HOST`
+  ([14](14-upravljanje-s-konfiguracijo.md)); v AKS je to ime, ki ga Azure da javnemu naslovu Traefika
+  ([8](08-namestitev-v-oblak.md)).
+- **Namestitev.** Argo CD iz repozitorija `deployments` skupaj s chartom prehoda namesti CRD-je Gateway API v1.6.3,
+  cert-manager v1.21.3 in Traefik, vse na pripetih različicah in z vrednostmi iz repozitorija gateway
+  ([6](06-cevovod-ci-cd.md)). Dokler CRD-jev ni, prvi poskusi ostalih delov spodletijo in Argo CD jih ponovi. Gateway
+  API ostaja na v1.6.3, ker Traefik 3.7 dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega
+  Secreta, ne spremenljivke okolja.
+- **Omrežna pravila.** V vrednostih prod NetworkPolicy dovoli do oauth2-proxy samo Traefik in preizkus po namestitvi.
 - **Storitve preverijo znova.** Storitev žeton vedno preveri tudi sama in vlogo v organizaciji preveri sama; prehod
   je prva, ne edina ovira.
 - **Časovne omejitve.** Traefik storitev opusti po 5 s brez povezave in po 30 s brez glav odgovora ter vrne `504`.
@@ -101,13 +107,17 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   metrike so na lastni vstopni točki 9464, ki je LoadBalancer ne izpostavi.
 - `tests/drift/replicas.test.ts`: v produkciji dve repliki Traefika in oauth2-proxy, PodDisruptionBudget z enim
   podom in posodobitev brez presežka.
-- `helm test`: oauth2-proxy odgovori in zavrne zahtevo brez žetona.
+- `tests/drift/chart-and-local.test.ts` preveri tudi, da je `hsts` drugi korak vsake verige in da velja pol leta.
+- Lokalni Kubernetes (k3s), kjer je Argo CD iz praznega namestil prehod, cert-manager in Traefik, s samopodpisanim
+  certifikatom: `/` vrne 200, HTTP preusmeri na HTTPS (301), Keycloak odgovori 200, `/v1/tenants` brez žetona 401,
+  `/v1/internal` 403.
+- Preizkus po namestitvi: oauth2-proxy odgovori in zavrne zahtevo brez žetona, Traefik pa navaden HTTP preusmeri na
+  HTTPS.
 
 ## Omejitve in naslednji koraki
 
-- V gruči še ni preverjeno, kar lokalno ni dokazljivo: certifikat, preusmeritev, NetworkPolicy, `helm test`, metrike.
-  Namestitev prehoda je v `ci-cd.yml` izklopljena (`deploy: false`), dokler niso narejeni enkratni ročni koraki
-  ([8](08-namestitev-v-oblak.md)).
+- Različica prehoda je izdana, v AKS pa še ni tekla ([8](08-namestitev-v-oblak.md)). Tam moramo preveriti, kar lokalno
+  ni dokazljivo: javno ime, certifikat Let's Encrypt, uveljavljanje NetworkPolicy in zajem metrik.
 - Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
 - Repliki prehoda tečeta na enem vozlišču, dokler samodejno skaliranje ne doda drugega: varujeta pred izpadom poda in

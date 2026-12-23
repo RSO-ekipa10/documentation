@@ -88,6 +88,9 @@ bralcu).
 - **Denar na enem mestu.** Vsi krediti in delnice so v storitvi trading, v knjigi dogodkov, ki se ne spreminja, samo
   dopolnjuje. Druge storitve kredite zahtevajo s klicem in jih nikoli ne hranijo same
   ([12. Event sourcing in CQRS](12-event-sourcing-in-cqrs.md)).
+- **Pot v gručo.** Cevovod storitve zgradi sliko in novo različico zapiše v repozitorij `deployments`, Argo CD v gruči
+  jo prevzame ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Gruča teče samo, ko jo potrebujemo
+  ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
 
 ## Mikrostoritve
 
@@ -113,7 +116,8 @@ bralcu).
 | [broker](https://github.com/RSO-ekipa10/broker) | posrednik sporočil NATS JetStream |
 | [observability](https://github.com/RSO-ekipa10/observability) | Fluent Bit, Loki, Prometheus in Grafana |
 | [audit-export](https://github.com/RSO-ekipa10/audit-export) | brezstrežniška funkcija za izvoz revizijske sledi |
-| [infrastructure](https://github.com/RSO-ekipa10/infrastructure) | Terraform za Azure in nastavitve organizacije GitHub |
+| [deployments](https://github.com/RSO-ekipa10/deployments) | kaj teče v gruči: različica vsake storitve, Argo CD, vklop in izklop gruče |
+| [infrastructure](https://github.com/RSO-ekipa10/infrastructure) | Terraform za prijavo v Azure in nastavitve organizacije GitHub, omejitve imenskega prostora `prod` |
 | [.github](https://github.com/RSO-ekipa10/.github) | skupni cevovod CI/CD, profil organizacije, predloge |
 | documentation | ta dokumentacija |
 
@@ -128,6 +132,6 @@ bralcu).
 | Identiteta | Keycloak 26, OAuth2 in OpenID Connect |
 | Vstopna točka | Traefik v3 prek Gateway API, oauth2-proxy, cert-manager z Let's Encrypt |
 | Zabojniki in namestitev | Docker, Docker Hub, Helm, Kubernetes (Azure AKS) |
-| Dostava | GitHub Actions, skupni workflow za vse storitve |
+| Dostava | GitHub Actions s skupnim workflowom za vse storitve, Argo CD v gruči |
 | Infrastruktura | Terraform (azurerm, github) |
 | Opazovanje | Fluent Bit, Loki, Prometheus, Grafana |

@@ -17,8 +17,9 @@ Uporabite sistem za upravljanje identitet in dostopa (IAM).
 
 ## Kaj smo naredili
 
-Keycloak z realmom `chance`, ki se ob prvem zagonu uvozi iz datoteke `realm/chance-realm.json`. Slika ima realm
-vgrajen, skrivnosti pa so v datoteki le označbe `${...}`, ki jih ob zagonu napolni okolje.
+Keycloak z realmom `chance`, ki se ob prvem zagonu uvozi iz datoteke `realm/chance-realm.json`. Slika temelji na
+uradni sliki Keycloaka 26.8.4, pripeti na povzetek, in ima realm vgrajen, skrivnosti pa so v datoteki le označbe
+`${...}`, ki jih ob zagonu napolni okolje.
 
 Uporabnik se prijavi z geslom ali z Googlom, se registrira sam s potrditvijo naslova in si geslo ponastavi po pošti.
 Prijava vpraša za geslo, preden pokaže katerokoli organizacijo, prijavna stran pa organizacije pokaže z njihovimi
@@ -74,7 +75,8 @@ ime in geslo na eni strani, nato enkratna koda uporabnika, ki jo ima.
   takrat, storitev tenants pa dovoli ustvariti organizacijo samo uporabniku s potrjenim naslovom.
 - Poštni strežnik je nastavitev: gostitelj, vrata, pošiljatelj, šifriranje in prijava pridejo iz okolja
   (`SMTP_...`), v datoteki realma so le označbe. Preverjanje realma zavrne zapisanega gostitelja ali prijavo in vsak
-  dodaten ključ (na primer razhroščevalni izpis, ki bi v dnevnik zapisal povezave iz pošte).
+  dodaten ključ (na primer razhroščevalni izpis, ki bi v dnevnik zapisal povezave iz pošte). V produkciji je to
+  Gmail (`smtp.gmail.com`); naslov pošiljatelja in prijava sta v organizacijski skrivnosti `IDENTITY_ENV`.
 - Zagonski skript zavrne nastavitve, ki bi jih Keycloak ob zagonu sprejel in bi odpovedale šele pri prvem sporočilu:
   stikalo, ki ni natanko `true` ali `false` (napaka pri tipkanju bi tiho izklopila TLS), neveljavna vrata,
   pošiljatelj, ki ni goli naslov, prijava brez TLS.
@@ -95,15 +97,17 @@ prepove vsem imenom, uvoz pa profila ne uporabi, zato isto pravilo preverita zag
 charta. Prijava sprejme tudi naslov, zato bi naslov kot ime skrbnika veljal za zaseden in lastniku tega naslova bi
 Keycloak registracijo zavrnil.
 
-**Realm, ki že obstaja.** Datoteka realma se uvozi samo ob prvem zagonu. Za realm, uvožen pred novimi nastavitvami,
-README repozitorija našteje ročne korake v skrbniški konzoli in ukaze skrbniškega orodja: tok `chance browser`, tema
-`chance`, vrstni red zahtevanih dejanj (`VERIFY_EMAIL` s prioriteto 50 pred `UPDATE_PASSWORD` s 57, da brskalnik, ki
-se je registriral, ne izbere gesla pred povezavo iz pošte), življenjske dobe in ena sekunda povezave za spremembo
-naslova.
+**Realm, ki že obstaja.** Datoteka realma se uvozi samo ob prvem zagonu, z njo pa tudi skrivnosti odjemalcev,
+nastavitve pošte in Googla ter gesla skrbnikov. Kasnejša sprememba teh vrednosti v `IDENTITY_ENV` zato ne zadošča:
+najprej jih je treba zamenjati v Keycloaku ([14](14-upravljanje-s-konfiguracijo.md)). Za realm, uvožen pred novimi
+nastavitvami, README repozitorija našteje ročne korake v skrbniški konzoli in ukaze skrbniškega orodja: tok
+`chance browser`, tema `chance`, vrstni red zahtevanih dejanj (`VERIFY_EMAIL` s prioriteto 50 pred `UPDATE_PASSWORD` s
+57, da brskalnik, ki se je registriral, ne izbere gesla pred povezavo iz pošte), življenjske dobe in ena sekunda
+povezave za spremembo naslova.
 
 **Prijava z Googlom (identity brokering).**
 - Ponudnik identitete `google` (Keycloakov ponudnik za Google) doda na prijavno stran povezavo *Google*. Odjemalec pri
-  Googlu pride iz nastavitev: `GOOGLE_CLIENT_ID` iz vrednosti charta, `GOOGLE_CLIENT_SECRET` iz skrivnosti. Obsegi
+  Googlu pride iz nastavitev: `GOOGLE_CLIENT_ID` in `GOOGLE_CLIENT_SECRET`, v produkciji oba iz `IDENTITY_ENV`. Obsegi
   `openid email profile`; Googlovi žetoni se ne hranijo.
 - `trustEmail` je vklopljen: naslov, ki ga je potrdil Google, šteje za potrjen. Profil se od Googla vzame samo ob prvi
   prijavi (`syncMode` `IMPORT`).
@@ -127,7 +131,9 @@ Kratke življenjske dobe: prijavna stran velja 15 minut (Keycloakova privzeta vr
 dejanja 5 minut, povezava iz pošte 5 minut. Preverjanje realma zavrne daljše.
 
 **Varnostne nastavitve.** TLS za zunanje zahteve, zaščita pred ugibanjem gesel (brute force), gesla vsaj 12 znakov,
-žeton dostopa velja 5 minut, žeton za osvežitev se lahko uporabi enkrat, brez žetonov offline.
+žeton dostopa velja 5 minut, žeton za osvežitev se lahko uporabi enkrat, brez žetonov offline. V vrednostih prod
+NetworkPolicy do Keycloaka spusti samo prehod, preverjanje žetonov na prehodu in pode v `prod`, do vrat za upravljanje
+pa samo opazovanje (v AKS velja, ko je vklopljeno uveljavljanje, [10](10-vecnajemnistvo.md)).
 
 **Preverjanje realma.** `src/realm-check.ts` ob vsakem testu preveri datoteko realma: dovoljeni so le znani odjemalci,
 vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Preslikovalnik, ki bi v žeton lahko zapisal
@@ -192,10 +198,10 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 
 ## Omejitve in naslednji koraki
 
-- Pošiljanje e-pošte zahteva strežnik SMTP v produkciji: brez nastavljenih `SMTP_HOST` in `SMTP_FROM` se Keycloak
-  tam ne zažene. Ponudnik pošte še ni izbran.
-- Odjemalec pri Googlu se ustvari ob namestitvi. Dokler `GOOGLE_CLIENT_ID` ni v produkcijskih vrednostih in
-  `GOOGLE_CLIENT_SECRET` v `IDENTITY_ENV`, se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
+- Keycloak v AKS še ni tekel. Pošiljanje prek Gmaila in prijavo s pravim Googlom preverimo ob prvi namestitvi; brez
+  naslova pošiljatelja in prijave za pošto se Keycloak ne zažene.
+- Odjemalec pri Googlu se ustvari ob namestitvi. Dokler `GOOGLE_CLIENT_ID` in `GOOGLE_CLIENT_SECRET` nista v
+  `IDENTITY_ENV`, se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
   nadomestnega odjemalca ne pozna.
 - Kar ostane odprto: kdor pozna geslo računa ali bere njegov poštni predal (ponastavitev), ima račun, pri skrbniku
   platforme tudi povezavo z Googlom. Na strani za geslo obstoječega računa lahko oseba vpiše drugo uporabniško ime in

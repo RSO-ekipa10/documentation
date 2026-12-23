@@ -12,7 +12,7 @@ Implementirajte večnajemniško arhitekturo.
 |---|---|---|
 | Večnajemništvo na nivoju mikrostoritev | ✓ | najemnik iz žetona, preverjanje v vsaki storitvi |
 | Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika, v tenants politika vrstic (RLS) |
-| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy, kvota imenskega prostora `prod`; preizkus v gruči manjka |
+| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy, kvota imenskega prostora `prod`; preizkušeno v lokalnem Kubernetesu, v AKS še ne |
 | Delovanje z več najemniki | ✓ | dve organizaciji v lokalnem prikazu, ločeni trgi in krediti |
 
 ## Kaj smo naredili
@@ -64,12 +64,15 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   odhod je v repozitoriju database opisan postopek: izvoz revizijske sledi, ustavitev, izbris shem in vrstic v vsaki
   storitvi z izpisom, kaj je bilo izbrisano, in izbris organizacije v Keycloaku. Dogodki in kopije potečejo sami.
 
-**Nivo Kubernetes.** Model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori ločijo
-okolje in vrsto komponent (`prod`, `gateway`, `monitoring`), NetworkPolicy pa dovoli le potrebne povezave (prehod do
+**Nivo Kubernetes.** Model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori ločijo okolje
+in vrsto komponent (`prod`, `gateway`, `monitoring`), NetworkPolicy pa dovoli le potrebne povezave (prehod do
 storitev, storitve do svoje baze, posrednika in identitete, payments, markets in market-maker do notranjih vrat
-trading). ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme zasesti `prod` (manj, kot ponuja eno
-vozlišče), in prepove javne naslove; LimitRange da zabojniku brez nastavitev majhne privzete vrednosti. Številke in
-izračun so v repozitoriju infrastructure.
+trading). V vrednostih prod so politike vklopljene pri tenants, payments, audit, payment-provider, identity, web,
+gateway, database, broker in observability. ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme
+zasesti `prod` (manj, kot ponuja eno vozlišče), in prepove javne naslove; LimitRange da zabojniku brez nastavitev
+majhne privzete vrednosti. Oboje uveljavi Argo CD iz repozitorija
+[infrastructure](https://github.com/RSO-ekipa10/infrastructure/blob/main/cluster/prod-limits.yaml), kjer so tudi
+številke in izračun.
 
 ## Analiza
 
@@ -122,11 +125,17 @@ Za vsak nivo smo primerjali tri modele:
   člana vanjo vseeno prijavi (`tests/integration/keycloak.integration.test.ts`).
 - Lokalni prikaz z dvema organizacijama (Acme in Globex Labs): vsaka vidi le svoje trge, kredite in člane.
 - V bazi: sheme `tenant_...` z enakimi tabelami in ločenimi podatki.
+- Lokalni Kubernetes (k3s), ki politike uveljavlja: storitve so z vklopljenimi NetworkPolicy in kvoto `prod` prestale
+  svoje preizkuse. Pokazal je tudi, da je prva povezava novega poda zavrnjena, dokler njegova pravila ne začnejo
+  veljati, zato preizkus po namestitvi prvo zahtevo ponovi.
 
 ## Omejitve in naslednji koraki
 
-- Kvota imenskega prostora `prod` bo uveljavljena ob prvi namestitvi.
-- NetworkPolicy še ni preizkušena v gruči (zahteva omrežni vtičnik, ki politike uveljavlja).
+- Kvota imenskega prostora `prod` bo v AKS uveljavljena ob prvem vklopu.
+- Gruča AKS je bila ustvarjena brez dodatka, ki NetworkPolicy uveljavlja, zato politike v njej zaenkrat ne bi imele
+  učinka. Vklopimo ga pred prvo namestitvijo in nato preverimo, da je nedovoljena povezava med podi res zavrnjena.
+- markets in trading politiko v chartu imata, v vrednostih prod pa še ni vklopljena; market-data in market-maker je še
+  nimata.
 - Delež hkratnih zahtev na organizacijo imajo tenants, payments in audit; trading, markets in market-data ga še nimajo.
 - Obnova in odstranitev ene organizacije v gruči še nista bili izvedeni.
 - Nadzorne plošče Grafane že filtrirajo dnevnike in metrike po najemniku; s podatki dveh organizacij jih pokažemo po

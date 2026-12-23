@@ -87,9 +87,10 @@ odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-
   neznanem izidu (časovna omejitev) trg ostane `opening` in delavec klic ponavlja z istim ključem, dokler ne dobi
   dokončnega odgovora.
 
-**Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na
-pod), NetworkPolicy dovoli le potrebne povezave, vsak zabojnik ima omejitev pomnilnika. Kjer si organizacije delijo
-omejen vir, ga ena ne more zasesti sama:
+**Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na pod),
+NetworkPolicy dovoli le potrebne povezave (v AKS začne veljati, ko vklopimo njeno uveljavljanje,
+[10](10-vecnajemnistvo.md)), vsak zabojnik ima omejitev pomnilnika. Kjer si organizacije delijo omejen vir, ga ena ne
+more zasesti sama:
 - audit preveri največ dve verigi hkrati na proces in največ eno na organizacijo; preverjanje čez katero od mej dobi
   `503 verify_busy` z `Retry-After` ([12](12-event-sourcing-in-cqrs.md)).
 - Odklopnik izvoza je skupen izvozom vseh organizacij, zato ga odpre samo izpad storitve audit. Odgovor o eni
@@ -99,6 +100,13 @@ omejen vir, ga ena ne more zasesti sama:
 
 **Repliki prehoda.** V produkciji tečeta Traefik in oauth2-proxy vsak v dveh replikah s PodDisruptionBudget
 `minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke ([23](23-api-gateway.md)).
+
+**Napaka v novi različici.** Stari podi strežejo, dokler novi niso pripravljeni, zato različica, ki se ne postavi,
+uporabnika ne doseže. Če spodleti, se samodejno vrne prejšnja ([6](06-cevovod-ci-cd.md)).
+
+**Zagon vsega hkrati.** Gruča se ponoči ugasne ([8](08-namestitev-v-oblak.md)), zato se ob vklopu vse storitve
+zaženejo naenkrat, tudi pred bazo, posrednikom in Keycloakom. Storitev na odvisnost počaka ali se še enkrat zažene;
+vrstnega reda ne določa nihče.
 
 **Kaj deluje, ko ena storitev ne teče.**
 
@@ -158,6 +166,9 @@ omejen vir, ga ena ne more zasesti sama:
 - **Test celotne storitve med izpadi** (`tests/outages.test.ts` v tenants, audit, payments in payment-provider): zažene
   storitev s sosedi, ki molčijo, zavračajo ali jih ni, brez Dockerja, zato teče v cevovodu. Opazi omejitev, ki je
   napisana, a nikjer vklopljena.
+- **Zagon vsega hkrati** v lokalnem Kubernetesu: vsi podi ustavljeni in zagnani v istem trenutku, vse zdravo po 57 s,
+  z enim ponovnim zagonom na storitev. Različica s sliko, ki ne obstaja, ni ustavila starega poda
+  ([6](06-cevovod-ci-cd.md#dokazi)).
 - Testi odklopnikov, ponovnih poskusov in časovnih omejitev z lažno uro; integracijski testi ponovljene dostave na
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine
@@ -168,6 +179,7 @@ omejen vir, ga ena ne more zasesti sama:
 
 ## Omejitve in naslednji koraki
 
-- Prikaz izpada storitve v gruči (`kubectl scale --replicas=0`) po prvi namestitvi.
+- Prikaz izpada storitve v gruči AKS po prvi namestitvi. Storitev je treba za prikaz umakniti v repozitoriju
+  `deployments`: ročno zmanjšanje na nič podov Argo CD razveljavi v nekaj sekundah.
 - Dve repliki še za trading in markets, da posodobitev ali izpad enega poda ne prekine prometa. Repliki prehoda sta
   na enem vozlišču, dokler samodejno skaliranje gruče ne doda drugega, zato ne varujeta pred izpadom vozlišča.
