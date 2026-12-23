@@ -20,7 +20,7 @@ Kubernetes, cevovod na GitHubu). V gruči AKS ga preverimo ob prvem vklopu
 | 2 | [Mikrostoritve in cloud-native aplikacija](porocilo/02-mikrostoritve-in-cloud-native.md) | da | 5 | ◐ še ne v AKS |
 | 3 | [Podatkovna baza za vsako mikrostoritev](porocilo/03-podatkovna-baza-za-vsako-mikrostoritev.md) | da | 3 | ✓ |
 | 4 | [Dokumentacija](porocilo/04-dokumentacija.md) | da | 3 | ◐ nastaja sproti |
-| 5 | [Dokumentacija API](porocilo/05-dokumentacija-api.md) | ne | 4 | ◐ manjkajo primeri |
+| 5 | [Dokumentacija API](porocilo/05-dokumentacija-api.md) | ne | 4 | ◐ primeri še ne pri markets in trading |
 | 6 | [Cevovod CI/CD](porocilo/06-cevovod-ci-cd.md) | ne | 6 | ◐ namestitev v AKS še ni tekla |
 | 7 | [Helm charts](porocilo/07-helm-charts.md) | ne | 5 | ◐ v AKS še ne nameščeni |
 | 8 | [Namestitev v oblak](porocilo/08-namestitev-v-oblak.md) | da | 6 | ○ čaka na prvi vklop gruče |

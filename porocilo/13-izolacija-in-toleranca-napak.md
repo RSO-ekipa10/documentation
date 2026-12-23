@@ -120,6 +120,21 @@ vrstnega reda ne določa nihče.
 | Keycloak | žetoni, ki že obstajajo (do 5 minut), tudi ko bi bilo treba ključe osvežiti; tenants sprejema spremembe in jih uskladi pozneje | nova prijava; pridružitev prek deljene povezave, ko tenants nima veljavnega žetona za markets (`503 identity_provider_unavailable`) |
 | audit | vse; audit dohiti zamujeno iz toka (30 dni) | branje in izvoz revizijske sledi (izvoz vrne `502` ali `503`, nikoli dela datoteke) |
 
+### Spusti ali zavrne, ko ne more odločiti
+
+Kadar preverjanje samo ne dobi odgovora, mora biti vnaprej jasno, ali zahtevo spusti naprej ali jo zavrne. Pravice in denar
+vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
+
+| Preverjanje | Brez podatka | Zakaj |
+|---|---|---|
+| podpis žetona | velja zadnji znani ključ, največ eno uro; brez njega `503` | kratek izpad ne odjavi nikogar, neznan žeton pa nikoli ne velja |
+| prijava na prehodu (oauth2-proxy) | zavrne | zahteva brez preverjenega žetona ne sme do storitve |
+| pridružitev prek deljene povezave (vpraša markets) | zavrne s `503` | članstvo je pravica |
+| bremenitev pri tradingu brez odgovora | izplačila ni; dvig čaka in opravilo vpraša znova | denar gre ven šele po potrjeni bremenitvi |
+| število novih organizacij na uporabnika | zavrne s `503`, ker brez baze nove organizacije ni | omejitev in zapis sta v isti transakciji |
+| `ORDERS_ENABLED` z neveljavno vrednostjo | obdrži prejšnjo; ob zagonu ustavi naročila | tipkarska napaka ne sme sprostiti ustavljenega trgovanja |
+| objava dogodka, revizijska sled, metrike, dnevniki | spusti; dogodek počaka v izhodni tabeli | uporabnik zaradi njih ne sme čakati |
+
 ## Analiza
 
 - **Izolacija meji napako na eno storitev.** Brez časovne omejitve bi počasen trading zasedel vse niti in povezave
