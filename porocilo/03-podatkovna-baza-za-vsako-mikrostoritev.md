@@ -41,9 +41,10 @@ payment-provider, web, prehod) baze nimajo.
   kopijo vsakega trga iz dogodkov `MarketOpened`, `MarketClosed` in `MarketResolved`. Kopija se spremeni samo ob
   višji različici trga, zato vrstni red in ponovitve dogodkov ne spremenijo izida. Stolpci s tujimi identifikatorji
   (`market_id`, `tenant_id`, uporabnik) nimajo tujih ključev.
-- **Varnostne kopije.** Vsako noč opravilo (CronJob) zapiše cel strežnik v eno stisnjeno datoteko na svojem disku in
-  obdrži zadnjih sedem. Datoteka dobi končno ime šele, ko je popolna, stare pa se brišejo šele po uspešni novi. Iz
-  kopije lahko obnovimo cel strežnik, eno bazo poleg žive ali eno samo organizacijo
+- **Varnostne kopije.** Opravilo zapiše cel strežnik v eno stisnjeno datoteko na svojem disku in obdrži zadnjih sedem.
+  Požene se pred vsakim izklopom gruče, tudi pred samodejnim nočnim ([8](08-namestitev-v-oblak.md)); če gruča ponoči
+  teče, ga vsako noč sproži CronJob. Datoteka dobi končno ime šele, ko je popolna, stare pa se brišejo šele po uspešni
+  novi. Iz kopije lahko obnovimo cel strežnik, eno bazo poleg žive ali eno samo organizacijo
   ([10. Večnajemništvo](10-vecnajemnistvo.md)).
 - **Omejitve kot zadnja varovalka.** Pravila kode so ponovljena v bazi: negativno stanje, druga knjižba istega
   poslovnega ključa ali cena izven mreže zavrne tudi baza.
@@ -58,22 +59,25 @@ payment-provider, web, prehod) baze nimajo.
 - **Lastna kopija ali klic.** Trading bi lahko ob vsakem nakupu poklical markets in vprašal, ali je trg odprt. Lastna
   kopija iz dogodkov pomeni, da trading trguje tudi, ko markets ne teče, in da nakup ne čaka na drug klic. Cena:
   kopija je za trenutek starejša od izvirnika, zato se zaprtje trga pozna z zamikom nekaj sekund.
-- **Nočni izpis namesto posnetkov diska.** Posnetek diska bi vrnil le cel strežnik, iz izpisa SQL pa dobimo tudi eno
-  bazo ali eno organizacijo, in deluje v vsaki gruči. Cena: ob obnovi izgubimo do enega dneva podatkov, kopije na
-  disku v isti gruči pa ne varujejo pred izgubo gruče.
+- **Izpis namesto posnetkov diska.** Posnetek diska bi vrnil le cel strežnik, iz izpisa SQL pa dobimo tudi eno bazo ali
+  eno organizacijo, in deluje v vsaki gruči. Cena: ob obnovi izgubimo, kar je nastalo po zadnji kopiji (največ en dan
+  delovanja), kopije na disku v isti gruči pa ne varujejo pred izgubo gruče.
 - **PostgreSQL.** Relacijska baza zaradi transakcij čez več tabel (knjižba, stanje in izhodna tabela v eni
   transakciji), omejitev in shem za ločitev najemnikov, ki jih NoSQL baze nimajo v tej obliki.
 
 ## Dokazi
 
-- `helm test` charta `database` se prijavi kot vsaka vloga in preveri, da odpre samo svojo bazo.
+- Preizkus po namestitvi charta `database` se prijavi kot vsaka vloga in preveri, da odpre samo svojo bazo.
 - `scripts/test-setup.sh` v repozitoriju database preveri postavitev vlog in baz na pravem strežniku.
 - `scripts/test-backup.sh` na strežniku v Dockerju naredi kopijo, jo obnovi v prazen strežnik in primerja podatke,
   lastnike in pravice; neuspešna kopija ne izbriše dobrih. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.
+- Lokalni Kubernetes z Argo CD: opravilo za kopijo, sproženo kot pred izklopom, je zapisalo datoteko; po odstranitvi
+  aplikacije `database` sta strežnik in disk s podatki ostala.
 
 ## Omejitve in naslednji koraki
 
 - Kopije so v isti gruči kot podatki; kopija zunaj nje (Blob Storage) in vaja obnove v gruči sledita po namestitvi.
+- Neuspela kopija izklopa ne ustavi, ker disk s podatki ostane; zagon se konča rdeče.
 - Ena replika strežnika: ob ponovnem zagonu poda so storitve nekaj sekund brez baze (sonde pripravljenosti jih
   medtem umaknejo iz prometa).
