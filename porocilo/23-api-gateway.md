@@ -59,6 +59,10 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   API ostaja na v1.6.3, ker Traefik 3.7 dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega
   Secreta, ne spremenljivke okolja.
 - **Omrežna pravila.** V vrednostih prod NetworkPolicy dovoli do oauth2-proxy samo Traefik in preizkus po namestitvi.
+- **Javna pot do deljene povezave.** Kdor dobi povezavo do trga, morda še nima računa. Zato je
+  `POST /v1/shared-markets/lookup` odprt brez žetona, a samo ta metoda na točno tej poti; žeton povezave je v telesu,
+  da ne pride v dnevnike. Omejitev razreda `public` ustavi ugibanje. Sosednja notranja pot, ki tenants pove, ali
+  povezava dovoli pridružitev, ostane zaprta.
 - **Storitve preverijo znova.** Storitev žeton vedno preveri tudi sama in vlogo v organizaciji preveri sama; prehod
   je prva, ne edina ovira.
 - **Časovne omejitve.** Traefik storitev opusti po 5 s brez povezave in po 30 s brez glav odgovora ter vrne `504`.
