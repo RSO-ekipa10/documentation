@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 4 | ◐ pogodbe so, manjkajo primeri |
+| ne | 4 | ◐ pogodbe in primeri so; primeri manjkajo še pri markets in trading |
 
 ## Zahteva
 
@@ -12,7 +12,7 @@ Ustvarite dokumentacijo za API.
 |---|---|---|
 | OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, payment-provider in audit-export |
 | Formati zahtev in odgovorov | ✓ | sheme v pogodbah, preverjene s testi |
-| Primeri tovorov | ◐ | ne pri vseh operacijah |
+| Primeri tovorov | ◐ | pri vseh zahtevah in odgovorih v tenants, payments, audit, payment-provider in audit-export; pri markets in trading še ne |
 | Sporočila o napakah za vsako storitev | ✓ | enotna oblika RFC 9457 s stalnim poljem `code` |
 
 ## Kaj smo naredili
@@ -28,6 +28,9 @@ pogodbo, ločeno od javne.
   ki jih pričakuje, in v `contracts/external/` kopijo tuje pogodbe s kontrolno vsoto.
 - **Testi pogodb.** Testi preverijo, da ima vsaka pot v kodi svojo operacijo v pogodbi in obratno, ter da vsak odgovor
   ustreza shemi. Sprememba API-ja brez spremembe pogodbe zato ne gre skozi cevovod.
+- **Primeri.** Vsako telo zahteve in odgovora v pogodbi ima cel primer z uresničljivimi vrednostmi; kjer ima en status
+  več kod napak, ima vsaka svojega. Besedila napak so taka, kot jih storitev res pošlje. Vnosi revizijske sledi v
+  primeru so prava veriga: bralec lahko na njih preveri pravilo zgoščenih vrednosti.
 - **Napake.** Vse storitve vračajo napake kot `application/problem+json` (RFC 9457): `type`, `title`, `status`,
   `detail` in stalno polje `code` (na primer `insufficient_credits`, `market_not_open`), na katerega se lahko zanese
   odjemalec. Napaka validacije našteje napačna polja. Koda loči tudi odgovore z istim statusom: `503` pridružitve prek
@@ -63,8 +66,12 @@ pogodbo, ločeno od javne.
   storitve audit enak kopiji pogodbe te storitve. Funkcija vnose, ki jih prebere, preveri proti tej pogodbi tudi med
   delovanjem ([16](16-serverless-funkcija.md)).
 
+- Testi primerov: telo brez primera, primer, ki ne ustreza shemi, ali napaka z napačnim naslovom ustavi cevovod. V audit
+  test znova izračuna zgoščene vrednosti vnosov, v audit-export iz primera strani sledi nastaneta natanko prikazani
+  datoteki CSV in JSON Lines.
+
 ## Omejitve in naslednji koraki
 
-- Primeri zahtev in odgovorov (`examples`) pri vseh operacijah.
+- Primeri zahtev in odgovorov v pogodbah markets in trading.
 - Pogodba za market-data, ko dobi bralni model.
 - Prikaz pogodb v brskalniku (Redoc ali Swagger UI).
