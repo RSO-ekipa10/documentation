@@ -21,7 +21,7 @@ Gruča AKS teče samo, ko jo potrebujemo. Vklopi in izklopi jo workflow
 pa jo izklopi sam. Kaj teče v gruči, je zapisano v istem repozitoriju; po vklopu Argo CD od tam prinese najnovejše
 različice ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)).
 
-Prijava v Azure je narejena in deluje. Različice osmih storitev in delov platforme so izdane in čakajo na prvi vklop.
+Prijava v Azure je narejena in deluje. Različice devetih storitev in delov platforme se izdajajo v `deployments` in čakajo na prvi vklop.
 Aplikacija v Azure še ni tekla in workflow `cluster` prave gruče še ni vklopil; izdane dele smo preizkusili v lokalnem
 Kubernetesu.
 
@@ -108,7 +108,7 @@ porabili ves študentski kredit (okoli 100 USD); pri 40 urah uporabe na mesec st
 1. Gručo zmanjšati na eno vozlišče in samodejno skaliranje nastaviti na eno do dve (zdaj je nastavljeno na dve do
    pet), nato vklopiti uveljavljanje NetworkPolicy ([10](10-vecnajemnistvo.md)).
 2. Prvi vklop z workflowom `cluster`. Do zdaj sta vklop in izklop preizkušena samo proti nadomestku za Azure.
-3. Izdati še broker, markets, trading, market-data, market-maker in observability.
+3. Izdati še markets, trading, market-data, market-maker in observability.
 4. Preveriti vse, kar lokalno ni dokazljivo: javno ime, certifikat Let's Encrypt, diske in to, da so podatki po
    izklopu in ponovnem vklopu še tam.
 5. Izmeriti čas od vklopa do delujoče aplikacije, porabo pomnilnika na vozlišču in stroške ustavljene gruče s podatki.

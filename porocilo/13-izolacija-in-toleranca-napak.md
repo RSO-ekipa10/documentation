@@ -98,6 +98,13 @@ more zasesti sama:
   `503 upstream_unavailable` z `Retry-After`, izvozi drugih organizacij pa tečejo naprej
   ([16](16-serverless-funkcija.md)).
 
+**Delo v ozadju v več replikah.** markets ob času zaprtja trg zapre sam, s spremembo in dogodkom `MarketClosed` kot
+pri skrbnikovem zapiranju. Delavec teče v vsaki repliki, privzeto vsakih 15 sekund. Zapadli trg si vzame s
+`SELECT ... FOR UPDATE SKIP LOCKED` in ga zapre v svoji transakciji, zato hkratne replike vzamejo različne trge,
+nobeden ni zaprt dvakrat, po sesutju pa je trg zaprt z dogodkom ali še odprt. Trg, ki se ne zapre, poskusi ob
+naslednjem prehodu in ne ustavi drugih. Ključ `AUTO_CLOSE_ENABLED` zapiranje ustavi med delovanjem
+([14](14-upravljanje-s-konfiguracijo.md)).
+
 **Repliki prehoda.** V produkciji tečeta Traefik in oauth2-proxy vsak v dveh replikah s PodDisruptionBudget
 `minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke ([23](23-api-gateway.md)).
 
@@ -112,7 +119,7 @@ vrstnega reda ne določa nihče.
 
 | Ne teče | Kaj še deluje | Kaj ne |
 |---|---|---|
-| markets | trgovanje na odprtih trgih (trading ima svojo kopijo trga) | novi trgi, zapiranje, razreševanje, pridružitev prek deljene povezave (`503`) |
+| markets | trgovanje na odprtih trgih (trading ima svojo kopijo trga) | novi trgi, zapiranje (tudi samodejno; po času zaprtja trading nakupov vseeno ne sprejme), razreševanje, pridružitev prek deljene povezave (`503`) |
 | market-maker | nakupi proti ponudbam, ki že stojijo | osvežitev cen |
 | payments | trgovanje, portfelj | pologi in dvigi |
 | trading | seznam trgov, polog pri ponudniku (kredit se pripiše, ko trading spet teče) | nakupi, stanje |
@@ -133,6 +140,8 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 | bremenitev pri tradingu brez odgovora | izplačila ni; dvig čaka in opravilo vpraša znova | denar gre ven šele po potrjeni bremenitvi |
 | število novih organizacij na uporabnika | zavrne s `503`, ker brez baze nove organizacije ni | omejitev in zapis sta v isti transakciji |
 | `ORDERS_ENABLED` z neveljavno vrednostjo | obdrži prejšnjo; ob zagonu ustavi naročila | tipkarska napaka ne sme sprostiti ustavljenega trgovanja |
+| `AUTO_CLOSE_ENABLED` z neveljavno ali prazno vrednostjo | samodejno zapiranje izklopi in zapiše napako; ob zagonu se storitev z neveljavno vrednostjo v okolju ne zažene | kdor spreminja stikalo, ga praviloma želi ustaviti |
+| vračila trga INVALID, ki se s knjigo ne izidejo | ne spremeni ničesar, dogodek se odloži med parkirane | vračilo ne sme ustvariti ali uničiti kreditov |
 | objava dogodka, revizijska sled, metrike, dnevniki | spusti; dogodek počaka v izhodni tabeli | uporabnik zaradi njih ne sme čakati |
 
 ## Analiza
@@ -188,6 +197,8 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine
   vprašanja; napake Keycloaka pustijo odklopnik za markets zaprt in odprejo svojega.
+- markets (`tests/usecases/close-due.test.ts`, `tests/adapters/auto-close-worker.test.ts`); integracijski test na
+  pravem PostgreSQL preveri, da hkratni delavci istega trga ne prevzamejo dvakrat.
 - audit (`tests/usecases/verify-chain.test.ts`, `tests/web/audit-api.test.ts`): drugo preverjanje iste organizacije
   dobi `verify_busy`, preverjanje druge organizacije teče.
 - audit-export (`tests/upstream.test.ts`): po izvozih organizacije brez dnevnika odklopnik ostane zaprt za ostale.

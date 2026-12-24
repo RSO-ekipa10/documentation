@@ -40,7 +40,8 @@ transakciji ene storitve.
 - Uporabnik kliče REST API-je storitev skozi prehod (`/v1/tenants`, `/v1/markets`, `/v1/trading`, ...).
 - Storitev kliče drugo storitev neposredno samo, ko potrebuje odgovor takoj: payments zahteva bremenitev ob dvigu,
   markets financiranje ob odprtju trga, market-maker postavlja ponudbe bota. Ti klici gredo na notranja vrata, ki jih
-  prehod ne izpostavi (`/v1/internal` zavrne).
+  prehod ne izpostavi (`/v1/internal` zavrne). Bremenitev ponuja trading tudi prek gRPC, vendar ga payments še ne
+  uporablja ([17. GraphQL in gRPC](17-graphql-in-grpc.md)).
 - Vse ostalo so dogodki: storitev objavi, kaj se je zgodilo, druge se odzovejo ([18. Event streaming](18-event-streaming.md)).
 
 **Clean architecture.** Vsaka storitev ima iste plasti:
@@ -59,7 +60,9 @@ pomnilniku, adapterji pa posebej z integracijskimi testi na pravem PostgreSQL in
 **Cloud-native lastnosti.**
 - Konfiguracija iz okolja, preverjena ob zagonu ([14. Upravljanje s konfiguracijo](14-upravljanje-s-konfiguracijo.md)).
 - Dnevniki kot JSON na standardni izhod, nič v datoteke ([19. Beleženje](19-centralizirano-belezenje.md)).
-- Brez stanja v procesu: stanje je v bazi ali v posredniku, zato lahko teče več replik.
+- Brez stanja v procesu: stanje je v bazi ali v posredniku, zato lahko teče več replik. Tudi delo v ozadju je na to
+  pripravljeno: trge ob času zaprtja zapira vsaka replika markets in baza poskrbi, da nobenega ne zapreta dve
+  ([13](13-izolacija-in-toleranca-napak.md)).
 - Hiter zagon in urejena zaustavitev: ob signalu SIGTERM storitev neha sprejemati zahteve, dokonča tekoče in zapre
   povezave v določenem vrstnem redu.
 - Sonde zdravja za Kubernetes ([11. Preverjanje zdravja](11-preverjanje-zdravja.md)).

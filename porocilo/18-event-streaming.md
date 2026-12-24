@@ -40,6 +40,14 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
   do kod je prebral. Sporočilo bralec potrdi šele, ko je njegova sprememba v bazi potrjena skupaj z id dogodka v
   vhodni tabeli, zato ponovljena dostava ne spremeni ničesar.
 - **Brez gesla, samo v gruči.** Posrednik je dosegljiv samo znotraj gruče; kdo se sme povezati, določa NetworkPolicy.
+  Na vrata 4222 smejo le storitve s seznama, na nadzorna vrata 8222 le imenski prostor `kube-system` (tam teče KEDA, ko je
+  vklopljena), na vrata metrik 7777 pa le Prometheus.
+- **Zaostanek potrošnikov.** Ob strežniku teče v istem podu izvoznik metrik NATS, ki za vsak tok in trajnega
+  potrošnika pove, koliko sporočil še čaka, koliko jih ni potrjenih in koliko je bilo dostavljenih znova
+  ([20](20-zbiranje-metrik.md)). Okvarjen izvoznik posrednika ne odklopi od storitev.
+- **Preizkus po namestitvi.** Argo CD po uskladitvi (PostSync) naredi začasen tok, vanj objavi sporočilo in ga prebere
+  s trajnim potrošnikom. Če to spodleti, se vrne prejšnja različica ([6](06-cevovod-ci-cd.md)). Posrednik se izdaja
+  prek repozitorija `deployments`.
 
 ## Analiza: zakaj NATS JetStream in ne Kafka
 
@@ -63,6 +71,8 @@ na particijo.
 
 - Integracijski testi objave in branja na pravem NATS (redostava, okvara bralca, ponovno branje).
 - Meritev porabe pomnilnika in diska v README repozitorija broker.
+- Metrike zaostanka so prebrane iz lokalnega zagona z namenoma zaostalim potrošnikom; skripto preizkusa po
+  namestitvi smo pognali v Dockerju. V gruči ni nič od tega še teklo.
 
 ## Omejitve in naslednji koraki
 

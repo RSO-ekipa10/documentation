@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ metrike v štirih storitvah, Keycloaku in prehodu, optimizacija še ne |
+| ne | 6 | ◐ metrike v štirih storitvah, Keycloaku, prehodu in posredniku, optimizacija še ne |
 
 ## Zahteva
 
@@ -11,7 +11,7 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Prometheus, Grafana ali podobno | ✓ | Prometheus in Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
-| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v tenants, payments, payment-provider in audit, bazen povezav, Keycloak, prehod Traefik; markets, trading, market-data in market-maker še brez `/metrics` |
+| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v tenants, payments, payment-provider in audit, bazen povezav, Keycloak, prehod Traefik, zaostanek potrošnikov v NATS; markets, trading, market-data in market-maker še brez `/metrics` |
 | Uporaba metrik za optimizacijo | ○ | postopek je opisan, meritev po prvi namestitvi |
 
 ## Kaj smo naredili
@@ -22,7 +22,7 @@ kot 5 % napak 5xx.
 
 Storitve tenants, payments, payment-provider in audit štejejo in merijo vsako zahtevo, na katero odgovorijo, z istim
 modulom (`src/adapters/metrics/metrics.ts`, prom-client 15), zato so imena, oznake in vrata povsod enaka in ena
-nadzorna plošča bere vse. Keycloak in prehod Traefik izpostavita svoje metrike.
+nadzorna plošča bere vse. Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
 
 ## Kako deluje
 
@@ -58,6 +58,11 @@ nadzorna plošča bere vse. Keycloak in prehod Traefik izpostavita svoje metrike
   `metrics`, vrata 9464 kot pri storitvah. Vstopna točka ni `web` ne `websecure` in je ni v Service LoadBalancer.
   Zajemi ne gredo v dnevnik dostopa in v števce vstopne točke, sicer bi šteli kot promet. Anotacije za odkrivanje na
   pod zapiše uradni chart Traefika iz te vstopne točke, zato jih vrednosti ne ponovijo.
+- **NATS** metrike daje uradni izvoznik (`prometheus-nats-exporter`) v istem podu kot strežnik, na vratih 7777:
+  `nats_consumer_num_pending` (zaostanek potrošnika), `nats_consumer_num_ack_pending`,
+  `nats_consumer_num_redelivered` ter zasedenost diska tokov. Ko strežnik ne teče, izvoznik še odgovarja z zadnjimi
+  vrednostmi, zato mora opozorilo poleg `up == 0` preveriti tudi, ali nizi tokov manjkajo. Teh metrik v gruči še nismo
+  zbirali.
 - **Odkrivanje.** Prometheus zajame vsak pod z anotacijami `prometheus.io/scrape`, `prometheus.io/port` in
   `prometheus.io/path`; ničesar ni treba registrirati, oznaka `service` je ime charta. V chartu storitve vrednost
   `metrics.port` postane `METRICS_PORT`, vrata zabojnika `metrics` in anotacija. Service teh vrat nima, izris pa se
@@ -101,7 +106,7 @@ nadzorna plošča bere vse. Keycloak in prehod Traefik izpostavita svoje metrike
 ## Omejitve in naslednji koraki
 
 1. `/metrics` v markets, trading, market-data in market-maker.
-2. Plošča za Keycloak, Traefik, bazen povezav in ustvarjanje organizacij: plošči RED bereta samo
+2. Plošča za Keycloak, Traefik, NATS, bazen povezav in ustvarjanje organizacij ter opozorilo na zaostanek potrošnikov: plošči RED bereta samo
    `http_requests_total` in `http_request_duration_seconds`.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše.
 4. Namestitev v gručo, obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež napak).
