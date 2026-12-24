@@ -17,7 +17,9 @@ Uporabite Helm Charts za upravljanje namestitev Kubernetes.
 ## Kaj smo naredili
 
 Vsaka storitev in vsak del platforme ima svoj chart. Chart storitve ustvari Deployment, Service, ConfigMap,
-NetworkPolicy in preizkus, ki pokliče sondo zdravja. Deli platforme okrog uradnih chartov dodajo svoje nastavitve:
+NetworkPolicy in preizkus, ki pokliče sondo zdravja. Pri markets in trading je NetworkPolicy neobvezna in privzeto
+izklopljena, tudi v `values-prod.yaml` ([10](10-vecnajemnistvo.md)); oba chart naredita še drugo ConfigMap s
+ključi, ki se berejo med delovanjem, trading pa še Service brez lastnega naslova (headless) za gRPC. Deli platforme okrog uradnih chartov dodajo svoje nastavitve:
 broker okrog uradnega charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus in Grafana, gateway ob
 chartih Traefik in cert-manager.
 
@@ -46,7 +48,8 @@ pakiranje, vrednosti po okoljih ter namestitev in posodobitev iz chartov; vse to
 izdajo Helm v gruči, je pri storitvah ni.
 
 **Charti ostajajo uporabni tudi brez Argo CD.** Preizkus in opravilo za postavitev baz imata obe anotaciji, za Helm in
-za Argo CD. Skupni cevovod ohranja tudi opravilo `deploy`, ki chart namesti neposredno s `helm upgrade` in
+za Argo CD. Enako ima preizkus brokerja, ki ga Argo CD požene po uskladitvi (PostSync): naredi začasen tok, vanj
+objavi sporočilo in ga prebere nazaj. Skupni cevovod ohranja tudi opravilo `deploy`, ki chart namesti neposredno s `helm upgrade` in
 `helm test`. Noben repozitorij ga ne uporablja; za vrnitev na ta način bi storitev potrebovala še svojo prijavo v
 Azure.
 
@@ -104,6 +107,6 @@ Azure.
 ## Omejitve in naslednji koraki
 
 - Prva namestitev in posodobitev v gruči AKS ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
-- Šest chartov (broker, markets, trading, market-data, market-maker, observability) še nima anotacije za Argo CD, zato
+- Pet chartov (markets, trading, market-data, market-maker, observability) še nima anotacije za Argo CD, zato
   njihovih različic v `deployments` še ni.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.
