@@ -36,7 +36,7 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 | Denarnica | `/wallet` | člani | stanje, polog, dvig |
 | Vrnitev s plačila | `/deposits/success`, `/deposits/cancelled` | člani | spremlja polog do končnega stanja |
 | Trgi | `/markets` | člani | seznam trgov; skrbnik ustvari osnutek |
-| Trg | `/markets/:id` | člani | podrobnosti, nakup DA ali NE; skrbnik odpre, zapre, razreši |
+| Trg | `/markets/:id` | člani | podrobnosti, nakup DA ali NE; skrbnik odpre, zapre, razreši z DA ali NE |
 | Portfelj | `/portfolio` | člani | stanje, pozicije po trgih, financirani trgi |
 
 ## Kako deluje
@@ -79,9 +79,10 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   prek števil s plavajočo vejico, z dvema decimalkama in zaokroženi navzdol, da nikoli ne kažejo več, kot je na
   računu. Nakup pošlje ključ idempotentnosti in najvišjo povprečno ceno (ponudba + 1 %), zato trading nakup zavrne,
   namesto da bi zaračunal več, če so se ponudbe vmes spremenile. Dvig teče eden naenkrat in vsak ostane na seznamu.
-- **Konec trgovanja.** Po času zaprtja trading ne sprejme nakupov, čeprav je trg v markets še odprt, dokler ga skrbnik
-  ne zapre. Seznam, stran trga in portfelj zato pokažejo *Trading ended*, stran trga skrije obrazec za nakup in pove,
-  da trg zdaj zapre in razreši skrbnik.
+- **Konec trgovanja.** Po času zaprtja trading ne sprejme nakupov, čeprav je trg v markets še za kratek čas odprt,
+  dokler ga storitev ne zapre ([13](13-izolacija-in-toleranca-napak.md)). Seznam, stran trga in portfelj zato pokažejo
+  *Trading ended*, stran trga skrije obrazec za nakup in pove, da trg zdaj zapre in razreši skrbnik (besedilo še ne
+  omenja samodejnega zapiranja). Razrešitve z INVALID aplikacija še ne ponuja, mogoča je prek API-ja.
 - **Revizijska sled.** Filter (vrste dogodkov, od, do, glavni id, izvajalec, id korelacije) se preveri, preden se
   pošlje, in pošlje šele ob *Apply*. Podrobnosti vnosa pokažejo id-je, obe zgoščeni vrednosti in podatke dogodka.
   Preverjanje verige (`GET /v1/audit/verify`) teče samo na zahtevo, ker audit zanj prebere ves dnevnik; odgovor

@@ -30,8 +30,9 @@ za pisanje in ne kliče nobene storitve.
 - Vsak uporabnik ima tok `account:<uporabnik>`, vsak trg tok svojega bota `bot:<trg>`. Dogodki toka imajo različice
   1, 2, 3 in tako naprej.
 - Vrste dogodkov na tokovih uporabnikov: `CreditsGranted`, `DepositCredited`, `WithdrawalDebited`,
-  `WithdrawalRefunded`, `MarketFundingPaid`, `SharesBought`, `PositionSettled`, `HoldingsReturned`, `PairsRedeemed`.
-  Na tokovih bota: `BotFunded`, `BotSharesSold`, `BotSettled`, `BotHoldingsReturned`, `PairsRedeemed`.
+  `WithdrawalRefunded`, `MarketFundingPaid`, `SharesBought`, `PositionSettled`, `PositionRefunded`, `HoldingsReturned`,
+  `PairsRedeemed`. Na tokovih bota: `BotFunded`, `BotSharesSold`, `BotSettled`, `BotVoided`, `BotHoldingsReturned`,
+  `PairsRedeemed`.
 - Ti dogodki ostanejo v storitvi. Drugim storitvam trading objavi ločene, javne dogodke (`TradeExecuted`,
   `MarketSettled`, `WithdrawalRefunded`), da notranja oblika knjige ni del pogodbe.
 
@@ -47,6 +48,18 @@ za pisanje in ne kliče nobene storitve.
 
 **Branje.** Tabeli `accounts` in `positions` sta projekciji knjige, posodobljeni v isti transakciji kot dodajanje.
 Branje stanja (portfelj, denarnica, glava strani) bere samo projekciji, ne knjige.
+
+**Vračilo ob razveljavljenem trgu.** Trg, razrešen z INVALID, se ne izplača po delnicah: vse delnice se razveljavijo,
+vsak trgovec dobi nazaj, kar je v trg vplačal, ustvarjalec pa ostanek.
+- Vplačano se ne hrani posebej, izračuna se iz knjige: vsota nakupov (`SharesBought`) uporabnika na tem trgu, zmanjšana
+  za pare delnic, ki jih je zamenjal nazaj v kredite (`PairsRedeemed`), in nikoli manj kot nič.
+- Pred zapisom se preveri ohranitev: krediti bota in en mikrokredit za vsak par delnic morajo biti enaki financiranju
+  in neto vplačilom trgovcev. Če niso, se ne spremeni nič in dogodek se po ponovljenih dostavah odloži med parkirane.
+- Kdor je iz trga vzel več, kot je vplačal, dobiček obdrži. Če zato v trgu ni dovolj za vse ostale, se vračila
+  sorazmerno zmanjšajo in zaokrožijo navzdol, ustvarjalec pa dobi le, kar ostane od zaokroževanja.
+- Vse se zgodi v eni transakciji, v kateri trading obdela `MarketResolved`: dogodki `PositionRefunded` in `BotVoided`,
+  projekciji in javni `MarketSettled` v izhodni tabeli. Isti ključi kot pri poravnavi preprečijo, da bi se trg
+  obračunal dvakrat.
 
 **Ponovno predvajanje.** `npm run replay` za vsakega najemnika prepogne dogodke vsakega toka in rezultat primerja s
 shranjenima projekcijama; `--rebuild` projekciji zamenja s ponovno izračunanima. Testi primerov uporabe po vsakem
@@ -101,6 +114,8 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - Integracijski test na pravem PostgreSQL: polog, povračilo ali poravnava, dostavljeni večkrat hkrati, spremenijo
   knjigo enkrat.
 - `npm run replay` na bazi lokalnega prikaza.
+- trading: `tests/domain/refund-settlement.test.ts` (vračila, sorazmerno zmanjšanje in zavrnitev trga, ki se ne
+  izide).
 - audit: testi verige in mej preverjanja (`tests/domain/hash-chain.test.ts`, `tests/usecases/verify-chain.test.ts`),
   test, da nobena datoteka kode ne spreminja ali briše vnosov (`tests/adapters/append-only.test.ts`), testi poti in
   tokov proti pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS preverijo sprožilec,

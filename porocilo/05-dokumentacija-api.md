@@ -20,7 +20,8 @@ Ustvarite dokumentacijo za API.
 Vsaka storitev z API-jem ima pogodbo OpenAPI 3.1, napisano pred kodo, prav tako funkcija za izvoz revizijske sledi.
 Dogodki, ki jih storitev objavlja ali bere, so opisani v AsyncAPI 3.0 (`contracts/asyncapi.yaml`), pravila za
 uporabnike pogodbe pa v `contracts/README.md`. Notranji API-ji (bremenitev in financiranje v trading) imajo svojo
-pogodbo, ločeno od javne.
+pogodbo, ločeno od javne. Bremenitev prek gRPC ima pogodbo v Protocol Buffers
+(`contracts/trading-debit.proto`, [17](17-graphql-in-grpc.md)).
 
 ## Kako deluje
 

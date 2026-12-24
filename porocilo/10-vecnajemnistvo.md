@@ -38,7 +38,8 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   vrstici dnevnika (`tenantId`) in v oznaki metrik.
 - Skrbnik platforme lahko organizacijo začasno ustavi. V ustavljeni organizaciji ni mogoče kupovati delnic ali
   ustvarjati, odpirati, zapirati in razreševati trgov, tenants pa ne sprejme novih članov (vabilo, deljena povezava)
-  in ne spremeni vlog (`403 tenant_suspended`). Branje, pologi in dvigi delujejo, da člani lahko kredite dvignejo.
+  in ne spremeni vlog (`403 tenant_suspended`). Tudi samodejno zapiranje njenih trgov počaka na ponovno aktivacijo.
+  Branje, pologi in dvigi delujejo, da člani lahko kredite dvignejo.
   Storitve stanje izvejo iz dogodkov `TenantSuspended` in `TenantReactivated`. Spletni vmesnik gumbe za zavrnjena
   dejanja v ustavljeni organizaciji izklopi z opombo, pologa pa ne ponudi, ker pasica ustavljene organizacije obljubi
   le branje in dvig ([15](15-graficni-vmesnik.md)).

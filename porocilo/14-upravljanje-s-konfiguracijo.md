@@ -23,7 +23,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
-| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED` in `SPREAD_MICRO` (market-maker) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
+| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED` in `SPREAD_MICRO` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 
 ## Kako deluje
 
@@ -33,8 +33,13 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   realmu ne ostane nobena označba `${...}`.
 - **Ključi izvajanja.** Storitev datoteko izvajanja (`runtime.json` ali vrstice `KLJUČ=vrednost`) prebere ob zagonu,
   nato jo nadzoruje in vsakih nekaj sekund prebere znova. Napačna vrednost obdrži veljavno in se zapiše kot
-  opozorilo. Varnostno stikalo bota je izjema: napačna ali prazna vrednost `QUOTING_ENABLED` bota ustavi, nikoli ga
-  ne zažene.
+  opozorilo. Varnostni stikali sta izjema: napačna ali prazna vrednost `QUOTING_ENABLED` bota ustavi, nikoli ga
+  ne zažene, `AUTO_CLOSE_ENABLED` pa izklopi samodejno zapiranje trgov in to zapiše kot napako.
+- **Pravila trgov brez ponovnega zagona.** markets iz priklopljene ConfigMap bere `LOG_LEVEL`, `MARKET_FUNDING_MIN`,
+  `MARKET_FUNDING_MAX`, `MARKET_MIN_LEAD_MS`, `AUTO_CLOSE_ENABLED` in `AUTO_CLOSE_INTERVAL_MS`. Nova pravila veljajo
+  od naslednje zahteve, obstoječi trgi ostanejo, kot so bili ustvarjeni. Če bi spodnja meja financiranja presegla
+  zgornjo, ostaneta obe prejšnji. Izbrisana vrstica vrne zagonsko vrednost, chart pa teh ključev v `env` ne sprejme,
+  ker bi okolje prevladalo nad datoteko.
 - **Sprememba v gruči.** Ključ izvajanja se spremeni v repozitoriju
   [deployments](https://github.com/RSO-ekipa10/deployments), v datoteki `apps/values.yaml`, na primer:
 
@@ -115,7 +120,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [audit](https://github.com/RSO-ekipa10/audit#configuration),
   [identity](https://github.com/RSO-ekipa10/identity#configuration),
   [trading](https://github.com/RSO-ekipa10/trading#configuration),
-  [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration).
+  [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration),
+  [markets](https://github.com/RSO-ekipa10/markets#configuration).
 - Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro).
 - Lokalni Kubernetes z Argo CD: `runtime.logLevel` in `runtime.forcePayoutFailure` storitve payments sta bila
   spremenjena prek `apps/values.yaml`. ConfigMap je dobila novi vrednosti, storitev ju je prevzela med delovanjem
@@ -130,3 +136,5 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 - Skupna tabela parametrov vseh storitev v tem poročilu.
 - Prikaz spremembe ključa izvajanja v gruči AKS po prvi namestitvi, z učinkom v spletnem vmesniku (neuspeli dvig in
   povračilo).
+- Branje ključev storitve markets v gruči še ni preizkušeno: preverjajo ga testi (`tests/adapters/runtime-config.test.ts`,
+  `tests/config.test.ts`), v `deployments` pa se markets še ne izdaja.
