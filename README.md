@@ -10,22 +10,23 @@ Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura,
 
 Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 25. 12. 2026.
 
-Aplikacija v oblaku še ni tekla: ✓ pomeni, da del deluje in je preizkušen drugje (testi, Docker Compose, lokalni
-Kubernetes, cevovod na GitHubu). V gruči AKS ga preverimo ob prvem vklopu
-([8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md)).
+Aplikacija je 25. 12. 2026 prvič tekla v oblaku (Azure AKS), brez market-data in observability, ki se še ne izdajata.
+✓ pomeni, da so minimalne zahteve izpolnjene in preizkušene: v AKS, kjer poglavje to navede, sicer s testi, v Docker
+Compose ali v lokalnem Kubernetesu. Javni naslov odgovarja samo, ko je gruča vklopljena. Kaj v AKS še ni preizkušeno, je
+našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 
 | # | Zahteva | Obvezna | Točke | Stanje |
 |---|---|---|---|---|
 | 1 | [Repozitorij](porocilo/01-repozitorij.md) | da | 2 | ✓ |
-| 2 | [Mikrostoritve in cloud-native aplikacija](porocilo/02-mikrostoritve-in-cloud-native.md) | da | 5 | ◐ še ne v AKS |
+| 2 | [Mikrostoritve in cloud-native aplikacija](porocilo/02-mikrostoritve-in-cloud-native.md) | da | 5 | ✓ |
 | 3 | [Podatkovna baza za vsako mikrostoritev](porocilo/03-podatkovna-baza-za-vsako-mikrostoritev.md) | da | 3 | ✓ |
 | 4 | [Dokumentacija](porocilo/04-dokumentacija.md) | da | 3 | ◐ nastaja sproti |
-| 5 | [Dokumentacija API](porocilo/05-dokumentacija-api.md) | ne | 4 | ◐ primeri še ne pri markets in trading |
-| 6 | [Cevovod CI/CD](porocilo/06-cevovod-ci-cd.md) | ne | 6 | ◐ namestitev v AKS še ni tekla |
-| 7 | [Helm charts](porocilo/07-helm-charts.md) | ne | 5 | ◐ v AKS še ne nameščeni |
-| 8 | [Namestitev v oblak](porocilo/08-namestitev-v-oblak.md) | da | 6 | ○ čaka na prvi vklop gruče |
+| 5 | [Dokumentacija API](porocilo/05-dokumentacija-api.md) | ne | 4 | ✓ |
+| 6 | [Cevovod CI/CD](porocilo/06-cevovod-ci-cd.md) | ne | 6 | ✓ |
+| 7 | [Helm charts](porocilo/07-helm-charts.md) | ne | 5 | ✓ |
+| 8 | [Namestitev v oblak](porocilo/08-namestitev-v-oblak.md) | da | 6 | ✓ |
 | 9 | [Zunanji API](porocilo/09-zunanji-api.md) | ne | 4 | ✓ |
-| 10 | [Večnajemništvo](porocilo/10-vecnajemnistvo.md) | ne | 6 | ◐ nivo Kubernetes |
+| 10 | [Večnajemništvo](porocilo/10-vecnajemnistvo.md) | ne | 6 | ◐ zavrnitev povezave v AKS še ni preizkušena |
 | 11 | [Preverjanje zdravja](porocilo/11-preverjanje-zdravja.md) | ne | 5 | ✓ |
 | 12 | [Event sourcing in CQRS](porocilo/12-event-sourcing-in-cqrs.md) | ne | 6 | ✓ |
 | 13 | [Izolacija in toleranca napak](porocilo/13-izolacija-in-toleranca-napak.md) | ne | 6 | ✓ |
@@ -34,14 +35,14 @@ Kubernetes, cevovod na GitHubu). V gruči AKS ga preverimo ob prvem vklopu
 | 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ◐ še ne v Azure |
 | 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ◐ spletna stran GraphQL še ne uporablja |
 | 18 | [Event streaming](porocilo/18-event-streaming.md) | ne | 6 | ✓ |
-| 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ◐ še ne v gruči |
-| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ štiri storitve brez metrik, optimizacija |
+| 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ◐ observability še ni v gruči |
+| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ v AKS se še ne zbirajo, optimizacije še ni |
 | 21 | [Vmesna predstavitev](porocilo/21-vmesna-predstavitev.md) | dodatno | 10 | ○ |
 | 22 | [Terraform](porocilo/22-terraform.md) | dodatno | 3 | ◐ uveljavljen, gruča še ni prevzeta |
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
 | 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
 
-V točkah osnovnih zahtev (100): ✓ 42, ◐ 52, ○ 6. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
+V točkah osnovnih zahtev (100): ✓ 68, ◐ 32, ○ 0. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
 
 ## Zgradba poročila
 
