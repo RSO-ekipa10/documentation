@@ -40,8 +40,8 @@ transakciji ene storitve.
 - Uporabnik kliče REST API-je storitev skozi prehod (`/v1/tenants`, `/v1/markets`, `/v1/trading`, ...).
 - Storitev kliče drugo storitev neposredno samo, ko potrebuje odgovor takoj: payments zahteva bremenitev ob dvigu,
   markets financiranje ob odprtju trga, market-maker postavlja ponudbe bota. Ti klici gredo na notranja vrata, ki jih
-  prehod ne izpostavi (`/v1/internal` zavrne). Bremenitev ponuja trading tudi prek gRPC, vendar ga payments še ne
-  uporablja ([17. GraphQL in gRPC](17-graphql-in-grpc.md)).
+  prehod ne izpostavi (`/v1/internal` zavrne). Bremenitev gre prek gRPC, ostali klici prek REST
+  ([17. GraphQL in gRPC](17-graphql-in-grpc.md)).
 - Vse ostalo so dogodki: storitev objavi, kaj se je zgodilo, druge se odzovejo ([18. Event streaming](18-event-streaming.md)).
 
 **Clean architecture.** Vsaka storitev ima iste plasti:
