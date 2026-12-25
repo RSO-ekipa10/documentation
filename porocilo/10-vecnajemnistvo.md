@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ storitve in baze narejene, nivo Kubernetes delno |
+| ne | 6 | ◐ narejeno na vseh treh nivojih; zavrnitev nedovoljene povezave v AKS še ni preizkušena |
 
 ## Zahteva
 
@@ -12,7 +12,7 @@ Implementirajte večnajemniško arhitekturo.
 |---|---|---|
 | Večnajemništvo na nivoju mikrostoritev | ✓ | najemnik iz žetona, preverjanje v vsaki storitvi |
 | Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika, v skupnih tabelah (tenants, deljene povezave v markets) tudi politika vrstic (RLS) |
-| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy, kvota imenskega prostora `prod`; preizkušeno v lokalnem Kubernetesu, v AKS še ne |
+| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy in kvota imenskega prostora `prod`; v AKS veljajo od 25. 12. 2026, zavrnitev nedovoljene povezave pa je preizkušena le v lokalnem Kubernetesu |
 | Delovanje z več najemniki | ✓ | dve organizaciji v lokalnem prikazu, ločeni trgi in krediti |
 
 ## Kaj smo naredili
@@ -72,10 +72,10 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 **Nivo Kubernetes.** Model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori ločijo okolje
 in vrsto komponent (`prod`, `gateway`, `monitoring`), NetworkPolicy pa dovoli le potrebne povezave (prehod do
 storitev, storitve do svoje baze, posrednika in identitete, payments, markets in market-maker do notranjih vrat
-trading). V vrednostih prod so politike vklopljene pri tenants, payments, audit, payment-provider, identity, web,
-gateway, database, broker in observability. ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme
-zasesti `prod` (manj, kot ponuja eno vozlišče), in prepove javne naslove; LimitRange da zabojniku brez nastavitev
-majhne privzete vrednosti. Oboje uveljavi Argo CD iz repozitorija
+trading). V vrednostih prod so politike vklopljene v vseh štirinajstih chartih, v AKS pa jih uveljavlja Cilium.
+ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme zasesti `prod` (manj, kot ponuja eno
+vozlišče), in prepove javne naslove; LimitRange da zabojniku brez nastavitev majhne privzete vrednosti. Oboje uveljavi
+Argo CD iz repozitorija
 [infrastructure](https://github.com/RSO-ekipa10/infrastructure/blob/main/cluster/prod-limits.yaml), kjer so tudi
 številke in izračun.
 
@@ -134,15 +134,16 @@ Za vsak nivo smo primerjali tri modele:
 - Lokalni Kubernetes (k3s), ki politike uveljavlja: storitve so z vklopljenimi NetworkPolicy in kvoto `prod` prestale
   svoje preizkuse. Pokazal je tudi, da je prva povezava novega poda zavrnjena, dokler njegova pravila ne začnejo
   veljati, zato preizkus po namestitvi prvo zahtevo ponovi.
+- AKS, 25. 12. 2026: s politikami, ki jih uveljavlja Cilium, in s kvoto `prod` je vseh 17 aplikacij postalo zdravih
+  ([8](08-namestitev-v-oblak.md#dokazi)). Preizkus pokliče sondo storitve prek njenega Service, sonda pa vpraša bazo, zato
+  vemo, da politike ti povezavi prepustijo.
 
 ## Omejitve in naslednji koraki
 
-- Kvota imenskega prostora `prod` bo v AKS uveljavljena ob prvem vklopu.
-- Gruča AKS je bila ustvarjena brez dodatka, ki NetworkPolicy uveljavlja, zato politike v njej zaenkrat ne bi imele
-  učinka. Vklopimo ga pred prvo namestitvijo in nato preverimo, da je nedovoljena povezava med podi res zavrnjena.
-- markets in trading politiko v chartu imata, v vrednostih prod pa še ni vklopljena; market-data in market-maker je še
-  nimata.
+- V AKS še nismo poskusili povezave, ki je politike ne dovolijo, in potrdili, da je zavrnjena. Tudi klicev med storitvami
+  tam še nismo preverili. Dve organizaciji smo prikazali lokalno, v AKS še ne.
+- Podov Traefika ne izbere nobena politika: do njih pride vsak pod v gruči ([20](20-zbiranje-metrik.md)).
 - Delež hkratnih zahtev na organizacijo imajo tenants, payments in audit; trading, markets in market-data ga še nimajo.
 - Obnova in odstranitev ene organizacije v gruči še nista bili izvedeni.
-- Nadzorne plošče Grafane že filtrirajo dnevnike in metrike po najemniku; s podatki dveh organizacij jih pokažemo po
-  prvi namestitvi ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).
+- Nadzorne plošče Grafane že filtrirajo dnevnike in število zahtev po najemniku; s podatki dveh organizacij jih pokažemo,
+  ko bo observability v gruči ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).

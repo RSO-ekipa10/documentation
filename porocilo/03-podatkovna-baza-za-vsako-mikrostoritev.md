@@ -67,17 +67,21 @@ payment-provider, web, prehod) baze nimajo.
 
 ## Dokazi
 
-- Preizkus po namestitvi charta `database` se prijavi kot vsaka vloga in preveri, da odpre samo svojo bazo.
+- Preizkus po namestitvi charta `database` se prijavi kot vsaka vloga in preveri, da odpre samo svojo bazo. Prestal ga je
+  tudi ob prvi namestitvi v AKS ([8](08-namestitev-v-oblak.md)).
 - `scripts/test-setup.sh` v repozitoriju database preveri postavitev vlog in baz na pravem strežniku.
 - `scripts/test-backup.sh` na strežniku v Dockerju naredi kopijo, jo obnovi v prazen strežnik in primerja podatke,
   lastnike in pravice; neuspešna kopija ne izbriše dobrih. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.
 - Lokalni Kubernetes z Argo CD: opravilo za kopijo, sproženo kot pred izklopom, je zapisalo datoteko; po odstranitvi
   aplikacije `database` sta strežnik in disk s podatki ostala.
+- AKS, 25. 12. 2026: [izklop gruče](https://github.com/RSO-ekipa10/deployments/actions/runs/51827889270) je najprej naredil
+  kopijo vseh baz (80 KB, 24 s) in šele nato ustavil gručo.
 
 ## Omejitve in naslednji koraki
 
-- Kopije so v isti gruči kot podatki; kopija zunaj nje (Blob Storage) in vaja obnove v gruči sledita po namestitvi.
+- Kopije so v isti gruči kot podatki; kopije zunaj nje (Blob Storage) še ni.
+- Obnova iz kopije je preizkušena v Dockerju, v AKS še ne.
 - Neuspela kopija izklopa ne ustavi, ker disk s podatki ostane; zagon se konča rdeče.
 - Ena replika strežnika: ob ponovnem zagonu poda so storitve nekaj sekund brez baze (sonde pripravljenosti jih
   medtem umaknejo iz prometa).

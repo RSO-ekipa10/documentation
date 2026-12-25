@@ -22,7 +22,7 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
 |---|---|---|
 | `TENANTS` | tenants: `TenantCreated`, `MemberJoined`, `MemberRoleChanged`, `TenantSuspended`, `TenantReactivated` | markets, trading, payments, market-data, audit |
 | `PAYMENTS` | payments: `DepositSucceeded`, `DepositFailed`, `WithdrawalSucceeded`, `WithdrawalFailed` | trading, audit |
-| `MARKETS` | markets: `MarketOpened`, `MarketClosed`, `MarketResolved` | trading, market-maker, market-data, audit |
+| `MARKETS` | markets: `MarketOpened`, `MarketClosed`, `MarketResolved`, `ShareLinkCreated`, `ShareLinkRevoked` | trading, market-maker, market-data, audit |
 | `TRADING` | trading: `TradeExecuted`, `MarketFunded`, `MarketSettled`, `WithdrawalRefunded` | market-maker, market-data, payments, audit |
 
 ## Kako deluje
@@ -39,7 +39,8 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
 - **Branje: trajni potrošniki.** Vsak bralec ima za vsak tok svojega trajnega potrošnika (pull consumer), ki si zapomni,
   do kod je prebral. Sporočilo bralec potrdi šele, ko je njegova sprememba v bazi potrjena skupaj z id dogodka v
   vhodni tabeli, zato ponovljena dostava ne spremeni ničesar.
-- **Brez gesla, samo v gruči.** Posrednik je dosegljiv samo znotraj gruče; kdo se sme povezati, določa NetworkPolicy.
+- **Brez gesla, samo v gruči.** Posrednik je dosegljiv samo znotraj gruče; kdo se sme povezati, določa NetworkPolicy, ki
+  jo v AKS uveljavlja Cilium.
   Na vrata 4222 smejo le storitve s seznama, na nadzorna vrata 8222 le imenski prostor `kube-system` (tam teče KEDA, ko je
   vklopljena), na vrata metrik 7777 pa le Prometheus.
 - **Zaostanek potrošnikov.** Ob strežniku teče v istem podu izvoznik metrik NATS, ki za vsak tok in trajnega
@@ -72,9 +73,12 @@ na particijo.
 - Integracijski testi objave in branja na pravem NATS (redostava, okvara bralca, ponovno branje).
 - Meritev porabe pomnilnika in diska v README repozitorija broker.
 - Metrike zaostanka so prebrane iz lokalnega zagona z namenoma zaostalim potrošnikom; skripto preizkusa po
-  namestitvi smo pognali v Dockerju. V gruči ni nič od tega še teklo.
+  namestitvi smo pognali v Dockerju.
+- V AKS posrednik teče od 25. 12. 2026 in je ob
+  [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) prestal preizkus z začasnim tokom.
 
 ## Omejitve in naslednji koraki
 
+- Metrik zaostanka v AKS še nihče ne zbira, ker observability tam še ni nameščen ([20](20-zbiranje-metrik.md)).
 - En strežnik NATS: ob ponovnem zagonu so dogodki nekaj sekund nedostopni (počakajo v izhodnih tabelah). Gruča treh
   strežnikov bi to odpravila, a potrebuje tri vozlišča.

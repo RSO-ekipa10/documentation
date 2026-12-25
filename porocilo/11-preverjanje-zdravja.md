@@ -11,7 +11,7 @@ Implementirajte preverjanja zdravja za mikrostoritve.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Končne točke, ki vrnejo stanje storitve | ✓ | `/health/startup`, `/health/ready`, `/health/live` v vsaki storitvi |
-| Kubernetes spremlja te končne točke | ✓ | `startupProbe`, `readinessProbe` in `livenessProbe` v chartu vsake storitve |
+| Kubernetes spremlja te končne točke | ✓ | `startupProbe`, `readinessProbe` in `livenessProbe` v chartu vsake storitve; v AKS od 25. 12. 2026 |
 
 ## Kaj smo naredili
 
@@ -32,7 +32,10 @@ sonde svojih uradnih slik.
 ## Kako deluje
 
 - **Zagon.** Storitev najprej odpre vrata, da sonda zagona dobi odgovor, nato izvede migracije. Dokler migracije
-  tečejo, sonda vrača 503; sonda zagona ima dovolj časa, da počasna migracija ne sproži ponovnega zagona.
+  tečejo, sonda vrača 503; sonda zagona ima dovolj časa, da počasna migracija ne sproži ponovnega zagona: večina storitev
+  60 s, markets in trading 150 s, Keycloak 5 minut.
+- **Zagon brez baze.** Storitev nanjo čaka omejen čas: payments poskusi desetkrat, trading dvajsetkrat, v razmiku 3 s. Nato
+  se proces konča in Kubernetes ga zažene znova.
 - **Zaustavitev.** Ob SIGTERM storitev takoj odgovori `503 shutting_down` na sondo pripravljenosti, počaka nekaj
   sekund, da Kubernetes pod umakne iz Service, nato dokonča tekoče zahteve in zapre povezave. Tako med posodobitvijo
   nobena zahteva ne pride na pod, ki se zapira.
@@ -48,6 +51,9 @@ sonde svojih uradnih slik.
   (posrednik, druge storitve), ne vpliva na pripravljenost; market-maker stanje posrednika le poroča.
 - **Ločena sonda zagona** namesto dolge začetne zakasnitve pri živosti: zagon lahko traja dlje (migracije), po zagonu
   pa živost ostane hitra.
+- **Omejeno čakanje na bazo** namesto neskončnega. Storitev, ki baze ne najde, je kmalu vidna v številu ponovnih zagonov,
+  namesto da bi tiho čakala. Cena: ob zagonu cele gruče, ko baza zamuja, je nekaj ponovnih zagonov običajnih in ne pomeni
+  napake.
 
 ## Dokazi
 
@@ -55,7 +61,12 @@ sonde svojih uradnih slik.
 - `helm template` pokaže sonde v Deploymentu.
 - V lokalnem Kubernetesu je Argo CD na sonde čakal pri vsaki namestitvi: pod s sliko, ki ne obstaja, nikoli ni postal
   pripravljen in prometa ni dobil, stari pod je stregel naprej.
+- **Prva namestitev v AKS** ([zagon](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735), 25. 12. 2026).
+  PostgreSQL je čakal na svoj disk in na drugo vozlišče dlje, kot nanj čakajo storitve. payments se je zato znova zagnal
+  trikrat, trading in Keycloak po enkrat. Ko je baza odgovorila, so vsi postali pripravljeni brez ročnega posega.
+- **Posodobitev v AKS.** Nova različica storitve tenants je šla skozi sonde in preizkus, zagon workflowa `rollout` je trajal
+  48 s ([6](06-cevovod-ci-cd.md#dokazi)).
 
 ## Omejitve in naslednji koraki
 
-- Obnašanje sond ob posodobitvi in izpadu baze preverimo v gruči AKS po prvi namestitvi.
+- Izpada baze med delovanjem v AKS še nismo preizkusili.
