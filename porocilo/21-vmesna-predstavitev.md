@@ -20,4 +20,5 @@ Kratek javni pitch projekta na vajah: predstavitev arhitekturne zasnove in že r
 ## Omejitve in naslednji koraki
 
 - Datum predstavitve še ni določen.
-- Prikaz teče lokalno v Docker Compose, dokler aplikacija ne teče v gruči.
+- Aplikacija teče tudi v Azure ([8](08-namestitev-v-oblak.md)), glavnega toka pa tam v brskalniku še nismo prešli. Do takrat
+  prikaz teče lokalno v Docker Compose.

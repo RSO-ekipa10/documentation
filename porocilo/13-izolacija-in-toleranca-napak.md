@@ -88,8 +88,8 @@ odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-
   dokončnega odgovora.
 
 **Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na pod),
-NetworkPolicy dovoli le potrebne povezave (v AKS začne veljati, ko vklopimo njeno uveljavljanje,
-[10](10-vecnajemnistvo.md)), vsak zabojnik ima omejitev pomnilnika. Kjer si organizacije delijo omejen vir, ga ena ne
+NetworkPolicy dovoli le potrebne povezave (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)), vsak zabojnik ima
+omejitev pomnilnika. Kjer si organizacije delijo omejen vir, ga ena ne
 more zasesti sama:
 - audit preveri največ dve verigi hkrati na proces in največ eno na organizacijo; preverjanje čez katero od mej dobi
   `503 verify_busy` z `Retry-After` ([12](12-event-sourcing-in-cqrs.md)).
@@ -193,6 +193,8 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 - **Zagon vsega hkrati** v lokalnem Kubernetesu: vsi podi ustavljeni in zagnani v istem trenutku, vse zdravo po 57 s,
   z enim ponovnim zagonom na storitev. Različica s sliko, ki ne obstaja, ni ustavila starega poda
   ([6](06-cevovod-ci-cd.md#dokazi)).
+- **Prva namestitev v AKS**, 25. 12. 2026: storitve so se zagnale pred bazo, payments se je znova zagnal trikrat, trading in
+  Keycloak po enkrat, nato je bilo vse zdravo brez ročnega posega ([11](11-preverjanje-zdravja.md#dokazi)).
 - Testi odklopnikov, ponovnih poskusov in časovnih omejitev z lažno uro; integracijski testi ponovljene dostave na
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine
@@ -205,7 +207,7 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 ## Omejitve in naslednji koraki
 
-- Prikaz izpada storitve v gruči AKS po prvi namestitvi. Storitev je treba za prikaz umakniti v repozitoriju
-  `deployments`: ročno zmanjšanje na nič podov Argo CD razveljavi v nekaj sekundah.
-- Dve repliki še za trading in markets, da posodobitev ali izpad enega poda ne prekine prometa. Repliki prehoda sta
-  na enem vozlišču, dokler samodejno skaliranje gruče ne doda drugega, zato ne varujeta pred izpadom vozlišča.
+- Izpada storitve v AKS še nismo prikazali. Storitev je treba za prikaz umakniti v repozitoriju `deployments`: ročno
+  zmanjšanje na nič podov Argo CD razveljavi v nekaj sekundah.
+- Dve repliki še za trading in markets, da posodobitev ali izpad enega poda ne prekine prometa. Repliki prehoda sta lahko
+  na istem vozlišču, ker chart tega ne prepove; izpad vozlišča bi takrat ustavil obe.

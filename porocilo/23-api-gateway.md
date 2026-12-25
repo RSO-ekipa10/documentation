@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| dodatno | 8 | ✓ narejeno in preizkušeno lokalno, v AKS še ne |
+| dodatno | 8 | ✓ narejeno, od 25. 12. 2026 teče tudi v AKS |
 
 ## Zahteva
 
@@ -12,10 +12,10 @@ Implementirajte API Gateway za centralizirano upravljanje dostopa do mikrostorit
 |---|---|---|
 | Prehod kot enotna vstopna točka na robu gruče | ✓ | Traefik v3, repozitorij [gateway](https://github.com/RSO-ekipa10/gateway) |
 | Usmerjanje L7 po gostitelju ali poti | ✓ | HTTPRoute za vsako storitev, po predponi poti |
-| Terminacija TLS | ✓ | cert-manager; lokalno s samopodpisanim certifikatom, v AKS z Let's Encrypt (HTTP-01) |
+| Terminacija TLS | ✓ | cert-manager; v AKS s certifikatom Let's Encrypt (HTTP-01), lokalno s samopodpisanim |
 | Avtentikacija in avtorizacija prek prehoda | ✓ | oauth2-proxy prek ForwardAuth: žeton in groba vloga za vsako pot |
 | Dodatna funkcionalnost (rate limiting, ...) | ✓ | omejevanje števila zahtev z glavo `RateLimit-Policy`, odstranjevanje glav, varnostne glave, časovne omejitve do storitev, metrike |
-| Delovanje z več storitvami prek URL-jev | ✓ | preizkus v Dockerju in v lokalnem Kubernetesu; v AKS po prvi namestitvi |
+| Delovanje z več storitvami prek URL-jev | ✓ | v AKS spletna stran in Keycloak na istem javnem naslovu; poti do API-jev z žetonom v Dockerju |
 
 ## Kaj smo naredili
 
@@ -38,7 +38,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   `/v1/trading/` gre v trading, `/` v spletni vmesnik, `/realms/chance` v Keycloak, `/checkout` na plačilno stran
   ponudnika.
 - **Veriga koraka za pot z žetonom.**
-  1. `strip-identity`: odstrani glave zahteve, ki poimenujejo klicatelja, da jih klicatelj ne more ponarediti.
+  1. `strip-identity`: odstrani glave zahteve, ki poimenujejo klicatelja, da jih klicatelj ne more ponarediti, in glave
+     sledi (`traceparent`), da tujec ne izbira id-ja sledi ([19](19-centralizirano-belezenje.md)).
   2. `hsts`: odgovor dobi `Strict-Transport-Security` za pol leta. Brskalnik po prvem obisku ne poskusi več navadnega
      HTTP, zato njegovih zahtev ni mogoče prestreči nešifriranih. Traefik glavo pošlje samo prek HTTPS.
   3. `headers`: odgovor dobi `Cache-Control: private, no-store`, tudi odgovori 401, 403 in 429 kasnejših korakov.
@@ -58,7 +59,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   ([6](06-cevovod-ci-cd.md)). Dokler CRD-jev ni, prvi poskusi ostalih delov spodletijo in Argo CD jih ponovi. Gateway
   API ostaja na v1.6.3, ker Traefik 3.7 dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega
   Secreta, ne spremenljivke okolja.
-- **Omrežna pravila.** V vrednostih prod NetworkPolicy dovoli do oauth2-proxy samo Traefik in preizkus po namestitvi.
+- **Omrežna pravila.** V vrednostih prod NetworkPolicy dovoli do oauth2-proxy samo Traefik in preizkus po namestitvi. V AKS
+  jo uveljavlja Cilium.
 - **Javna pot do deljene povezave.** Kdor dobi povezavo do trga, morda še nima računa. Zato je
   `POST /v1/shared-markets/lookup` odprt brez žetona, a samo ta metoda na točno tej poti; žeton povezave je v telesu,
   da ne pride v dnevnike. Omejitev razreda `public` ustavi ugibanje. Sosednja notranja pot, ki tenants pove, ali
@@ -102,6 +104,13 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 
 ## Dokazi
 
+- **AKS, javni naslov**, 25. 12. 2026: HTTP preusmeri na HTTPS (301), certifikat Let's Encrypt je prišel v prvem poskusu.
+  `/` vrne 200, realm Keycloaka 200, `/v1/me` in `/v1/markets` brez žetona 401, `/admin`, `/realms/master` in
+  `/v1/internal/...` 403. Odgovora 401 in 403 vrne prehod sam, zahteva do storitve sploh ne pride.
+- **Vrstni red ni pomemben.** V dnevniku
+  [prve namestitve](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) se vidi, da Traefik in prehod najprej
+  nista našla CRD-jev Gateway API. Argo CD je poskusil znova in 3 minute in 39 sekund po njegovi namestitvi je bil prehod
+  zdrav.
 - Testi od konca do konca v Dockerju: pravi Traefik in oauth2-proxy pred testnimi storitvami; vsaka zaščitena pot brez
   žetona vrne 401, `/v1/internal` 403, omejevanje vrne 429. Vsak razred poti odgovori z `RateLimit-Policy` svoje
   omejitve, tudi z 401, zavrnjena pot brez nje (`tests/e2e/ratelimit.test.ts`); storitev, ki glave odgovora zadrži
@@ -120,10 +129,12 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 
 ## Omejitve in naslednji koraki
 
-- Različica prehoda je izdana, v AKS pa še ni tekla ([8](08-namestitev-v-oblak.md)). Tam moramo preveriti, kar lokalno
-  ni dokazljivo: javno ime, certifikat Let's Encrypt, uveljavljanje NetworkPolicy in zajem metrik.
+- V AKS še niso preizkušeni zahteve z veljavnim žetonom, omejevanje števila zahtev (429), zavrnitev povezave, ki je
+  NetworkPolicy ne dovoli, in zajem metrik.
+- Naslov odgovarja samo, ko je gruča vklopljena ([8](08-namestitev-v-oblak.md)).
+- `/v1/market-data` prehod že usmerja, storitve pa v gruči še ni.
 - Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
-- Repliki prehoda tečeta na enem vozlišču, dokler samodejno skaliranje ne doda drugega: varujeta pred izpadom poda in
-  med posodobitvijo, ne pred izpadom vozlišča.
+- Repliki prehoda sta lahko na istem vozlišču: varujeta pred izpadom poda in med posodobitvijo, pred izpadom vozlišča pa ne
+  zanesljivo.
 - Odgovori prehoda (401, 403, 429, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.

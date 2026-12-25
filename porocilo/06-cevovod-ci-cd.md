@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ testi, gradnja in izdaja različic tečejo; namestitev je preizkušena lokalno, v AKS še ni tekla |
+| ne | 6 | ✓ narejeno; prva samodejna posodobitev v AKS 25. 12. 2026 |
 
 ## Zahteva
 
@@ -11,7 +11,7 @@ Uvedite CI/CD (continuous integration in continuous deployment).
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Orodje CI/CD za gradnjo in testiranje | ✓ | GitHub Actions, skupni workflow [`service-ci-cd.yml`](https://github.com/RSO-ekipa10/.github/blob/main/.github/workflows/service-ci-cd.yml) |
-| Samodejno testiranje in namestitev na Kubernetes ob spremembi `main` | ◐ | test in gradnja ob vsaki spremembi, izdaja različice pri devetih od štirinajstih repozitorijev; Argo CD je različice nameščal v lokalnem Kubernetesu, v AKS še ne |
+| Samodejno testiranje in namestitev na Kubernetes ob spremembi `main` | ✓ | test ob vsaki spremembi, izdaja različice pri dvanajstih od štirinajstih repozitorijev; Argo CD jo namesti v AKS takoj ali ob naslednjem vklopu gruče |
 
 ## Kaj smo naredili
 
@@ -32,8 +32,9 @@ flowchart LR
   rollout -->|"zapiše zadnjo dobro različico"| versions
 ```
 
-Tako delajo repozitoriji devetih storitev in delov platforme; ostalih pet spremembo za zdaj le preizkusi in zgradi. V
-AKS ta pot še ni tekla do konca, ker gruče od njene uvedbe še nismo vklopili.
+Tako dela dvanajst repozitorijev storitev in delov platforme. market-data in observability spremembo za zdaj le preizkusita,
+market-data tudi zgradi sliko. 25. 12. 2026 je pot prvič tekla do konca v AKS: od združitve pull requesta do preizkušene nove
+različice v gruči so minile 3 minute in 22 sekund.
 
 Vse storitve uporabljajo isti cevovod: workflow za večkratno uporabo v repozitoriju `.github`. Vsaka storitev ima le
 kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
@@ -54,10 +55,10 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   [`apps/versions/tenants.yaml`](https://github.com/RSO-ekipa10/deployments/blob/main/apps/versions/tenants.yaml):
 
   ```yaml
-  revision: cefcbb5e3ed5bb2c3e4dae303e182d6158e6cacc
+  revision: 606c898079f8e621837c068776d9d41f5c3113e2
   parameters:
     - name: image.digest
-      value: sha256:27999a23d6bc350eced45c205682c1ca07771cb7974c24a89ccfeaeaf1116939
+      value: sha256:0cd0fd5e03bb8da670c89168236d7c27f4b4c2e75b03f3093699d992475060d3
       forceString: true
   ```
 
@@ -77,9 +78,9 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Integracijski testi.** Storitev jih vklopi z vhodom `integration-tests: true`. Tečejo v istem opravilu `test` za
   testi enot, na GitHubovem izvajalcu, in si sami zaženejo, kar potrebujejo: PostgreSQL 18, NATS ali Keycloak v
   vsebniku. Padec ustavi pull request enako kot padec testa enote.
-  markets jih požene v svojem workflowu
-  [`integration.yml`](https://github.com/RSO-ekipa10/markets/blob/main/.github/workflows/integration.yml), ob vsakem
-  pull requestu in pushu v `main`.
+  markets, trading, market-data in market-maker jih poženejo v svojem workflowu `integration.yml`
+  ([primer](https://github.com/RSO-ekipa10/markets/blob/main/.github/workflows/integration.yml)), ob vsakem pull requestu in
+  pushu v `main`.
 - **Združljivost gRPC pogodbe.** trading ima še workflow `proto`: v pull requestu `buf build` preveri `.proto`,
   `buf breaking` pa ga primerja z vejo `main` in ustavi spremembo, ki bi pokvarila obstoječega odjemalca.
 - **Prijava v Azure brez gesla.** V Azure se prijavi samo repozitorij `deployments`, z OIDC: GitHub izda kratkotrajen
@@ -109,8 +110,8 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   gruči. Ker je gruča večino časa ugasnjena, bi vsaka združitev takrat spodletela, ob vklopu pa bi morali znova
   pognati do štirinajst cevovodov. Vsak od štirinajstih repozitorijev bi potreboval tudi prijavo, ki je v gruči v
   resnici skrbniška. Zdaj se prijavi en repozitorij, v Gitu pa piše, kaj teče, od kdaj in zakaj. Cena: v gruči ni
-  izdaj Helm ([7](07-helm-charts.md)), Argo CD porabi okoli 270 MiB pomnilnika (izmerjeno lokalno), vzdržujemo en
-  repozitorij in eno aplikacijo GitHub več. Flux bi izdaje Helm ohranil in porabil manj, nima pa strani, na kateri se
+  izdaj Helm ([7](07-helm-charts.md)), Argo CD v AKS porabi okoli 370 MiB pomnilnika, vzdržujemo en repozitorij in eno
+  aplikacijo GitHub več. Flux bi izdaje Helm ohranil in porabil manj, nima pa strani, na kateri se
   vidi stanje vseh storitev.
 - **Vrnitev je nov commit.** Argo CD sam ne vrne neuspele različice; če bi jo vrnili le v gruči, bi Git trdil nekaj
   drugega, kot teče. Zato `rollout` prejšnjo različico zapiše v Git. Cena: do vrnitve lahko mine pet minut,
@@ -119,7 +120,7 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Zaupanje.** S ključem aplikacije GitHub lahko cevovod vsake storitve spremeni katerokoli datoteko v `deployments`.
   Kdor sme združevati v repozitorij storitve, zato posredno odloča o gruči. V ekipi dveh je to sprejemljivo.
 - **Skupni workflow namesto kopije v vsakem repozitoriju.** Sprememba cevovoda se naredi enkrat in velja za vse
-  storitve. Workflow ima oznake različic (zadnja je `v1.8.0`), da ga storitve lahko pripnejo in novo različico uvajajo
+  storitve. Workflow ima oznake različic (zadnja je `v1.9.0`), da ga storitve lahko pripnejo in novo različico uvajajo
   postopoma; zaenkrat ga kličejo z `@main`. Cena: storitev, ki potrebuje nekaj posebnega, mora to dodati kot vhod
   workflowa ali kot svoje dodatno opravilo.
 - **Izdaja ob vsakem pushu v `main` (continuous deployment)** namesto ročne: sprememb je veliko in so majhne; vsaka
@@ -139,16 +140,21 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 
 ## Dokazi
 
-- **Od združitve do izdane različice:** 23. 12. 2026 je
-  [zagon cevovoda tenants](https://github.com/RSO-ekipa10/tenants/actions/runs/51325253827) opravila `test`, `build` in
-  `release` končal v dveh minutah in pol. Commiti `Release <storitev> <commit>` so v
-  [zgodovini različic](https://github.com/RSO-ekipa10/deployments/commits/main/apps/versions).
-- **Izdane so** tenants, payments, audit, payment-provider, identity, gateway, web in database. Njihovi zagoni
-  [`check` in `rollout`](https://github.com/RSO-ekipa10/deployments/actions) so zeleni: `rollout` se je z OIDC
-  prijavil v Azure, ugotovil, da je gruča ustavljena, in se končal. Po isti poti se izdaja tudi broker, ki v gruči in
-  lokalnem Kubernetesu z Argo CD še ni tekel.
-- **Preizkus v lokalnem Kubernetesu (k3s) s pravim Argo CD** in z našimi charti in slikami. Tekli so deli, ki so zdaj
-  izdani, v več krogih in nikoli vsi hkrati; ostale storitve niso bile vključene.
+- **Od združitve do gruče:** prva samodejna posodobitev v AKS, storitev tenants, 25. 12. 2026:
+
+  | Ura | Korak |
+  |---|---|
+  | 19.04.10 | [pull request #21](https://github.com/RSO-ekipa10/tenants/pull/21) združen v `main` |
+  | 19.06.41 | cevovod je spremembo preizkusil, zgradil sliko in zapisal commit `Release tenants 606c898` |
+  | 19.07.32 | [`rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51826607408) zelen: nova različica teče in je prestala preizkus |
+
+- **Izdane so** tenants, payments, audit, payment-provider, markets, trading, market-maker, identity, gateway, web, database
+  in broker. Commiti `Release <storitev> <commit>` so v
+  [zgodovini različic](https://github.com/RSO-ekipa10/deployments/commits/main/apps/versions). Prve so bile zapisane, ko je
+  bila gruča ustavljena: `rollout` je to ugotovil in se končal zeleno. V gruči so se vsi deli postavili skupaj, ob
+  [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) ([8](08-namestitev-v-oblak.md#dokazi)).
+- **Preizkus v lokalnem Kubernetesu (k3s) s pravim Argo CD** in z našimi charti in slikami. Teklo je osem delov,
+  ki so bili takrat izdani, v več krogih in nikoli vsi hkrati.
 
   | Preizkus | Izid |
   |---|---|
@@ -171,11 +177,12 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 
 ## Omejitve in naslednji koraki
 
-- Namestitev v AKS še ni tekla. Skripti, ki kličeta Azure (vklop, izklop) in GitHub (vrnitev različice), sta preizkušeni
-  proti nadomestkom, ne proti pravi gruči.
-- markets, trading, market-data, market-maker in observability se še ne izdajajo v `deployments`. Njihov cevovod
-  testira in zgradi sliko, kjer jo imajo; charti potrebujejo še anotacijo preizkusa za Argo CD.
-- Ob prvi namestitvi v AKS: izmeriti čas od združitve do delujoče storitve in pogostost namestitev.
+- Neuspele različice v AKS še nismo vrnili. Vrnitev je preizkušena v lokalnem Kubernetesu, zapis v GitHub pa proti
+  nadomestku.
+- market-data in observability se še ne izdajata v `deployments`; njuna charta potrebujeta še anotacijo preizkusa za Argo
+  CD.
+- Kadar cevovod v `main` pade, izdaje ni in v gruči ostane prejšnja različica, dokler ga nekdo ne popravi ali znova požene.
+- Pogostosti namestitev in deleža neuspelih še ne merimo.
 - Argo CD kontrolnih vsot chartov cert-manager in Traefik ne preverja; pripeta je samo različica. sha256 preveri le pull
   request prehoda.
 - Različici Traefika in cert-managerja sta zapisani v dveh repozitorijih (gateway za preverjanje, `deployments` za

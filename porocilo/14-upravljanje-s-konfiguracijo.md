@@ -23,7 +23,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
-| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED` in `SPREAD_MICRO` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
+| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED` in `ORDER_AMOUNT_MAX` (trading) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 
 ## Kako deluje
 
@@ -61,8 +61,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   tako teče z vsakim izdajateljem žetonov.
 - **Meje vrednosti** so v kodi in v `values.schema.json` charta enake, zato napačno vrednost zavrne že `helm`.
 - **Javni naslovi iz cevovoda.** Vrednosti, ki so odvisne od javnega gostitelja (izdajatelj žetonov `AUTH_ISSUER` v
-  tenants, payments in audit, strani za vrnitev s plačila v payments, Keycloakova `KC_HOSTNAME` in `CHANCE_WEB_URL`),
-  so v `values-prod.yaml` namenoma prazne. Cevovod jih ob izdaji izpolni iz organizacijske spremenljivke `PUBLIC_HOST`
+  tenants, payments, audit, markets in trading, strani za vrnitev s plačila v payments, Keycloakova `KC_HOSTNAME` in
+  `CHANCE_WEB_URL`), so v `values-prod.yaml` namenoma prazne. Cevovod jih ob izdaji izpolni iz organizacijske spremenljivke `PUBLIC_HOST`
   in zapiše v datoteko z različico: `ci-cd.yml` storitve jih našteje kot predloge
   (`env.AUTH_ISSUER=https://{host}/realms/chance`). Pull request z njimi preveri tudi produkcijske vrednosti charta,
   kjer spremenljivka ni vidna, pa z nadomestnim gostiteljem `public-host.invalid`. Različica brez njih se ne zažene,
@@ -127,6 +127,9 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   spremenjena prek `apps/values.yaml`. ConfigMap je dobila novi vrednosti, storitev ju je prevzela med delovanjem
   (zapis `The runtime configuration changed` v dnevniku), pod je ostal isti, brez ponovnega zagona. Sprememba skrivnosti
   je znova zagnala samo storitev, ki ji pripada.
+- AKS: workflow `cluster` je ob [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) iz
+  organizacijskih skrivnosti naredil dvanajst objektov Secret v 31 sekundah; v dnevniku so samo njihova imena. Storitve so se
+  z njimi in z javnimi naslovi iz cevovoda zagnale in prestale preizkus.
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
   nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
   ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.
@@ -134,7 +137,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 ## Omejitve in naslednji koraki
 
 - Skupna tabela parametrov vseh storitev v tem poročilu.
-- Prikaz spremembe ključa izvajanja v gruči AKS po prvi namestitvi, z učinkom v spletnem vmesniku (neuspeli dvig in
-  povračilo).
-- Branje ključev storitve markets v gruči še ni preizkušeno: preverjajo ga testi (`tests/adapters/runtime-config.test.ts`,
-  `tests/config.test.ts`), v `deployments` pa se markets še ne izdaja.
+- Spremembe ključa izvajanja in zamenjave skrivnosti v AKS še nismo preizkusili. Za prikaz načrtujemo neuspeli dvig in
+  povračilo, viden v spletnem vmesniku.
+- Branje ključev storitve markets preverjajo testi (`tests/adapters/runtime-config.test.ts`, `tests/config.test.ts`),
+  spremembe med delovanjem v gruči pa še nismo naredili.

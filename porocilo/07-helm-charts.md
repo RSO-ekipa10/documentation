@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 5 | ◐ charti so, osem od štirinajstih preizkušenih v lokalnem Kubernetesu, v AKS še niso nameščeni |
+| ne | 5 | ✓ narejeno; od 25. 12. 2026 je v AKS nameščenih dvanajst od štirinajstih chartov |
 
 ## Zahteva
 
@@ -12,16 +12,16 @@ Uporabite Helm Charts za upravljanje namestitev Kubernetes.
 |---|---|---|
 | Helm charti za mikrostoritve | ✓ | mapa `helm/` v vsakem repozitoriju |
 | Konfiguracija za okolji dev in prod | ✓ | `values.yaml`, `values-dev.yaml`, `values-prod.yaml` |
-| Namestitev in posodobitev s Helm | ◐ | Argo CD chart izriše s Helmom in ga uveljavi; preizkušeno v lokalnem Kubernetesu, v AKS še ne |
+| Namestitev in posodobitev s Helm | ✓ | Argo CD chart izriše s Helmom in ga uveljavi v AKS; dvanajst namestitev in prva posodobitev |
 
 ## Kaj smo naredili
 
 Vsaka storitev in vsak del platforme ima svoj chart. Chart storitve ustvari Deployment, Service, ConfigMap,
-NetworkPolicy in preizkus, ki pokliče sondo zdravja. Pri markets in trading je NetworkPolicy neobvezna in privzeto
-izklopljena, tudi v `values-prod.yaml` ([10](10-vecnajemnistvo.md)); oba chart naredita še drugo ConfigMap s
-ključi, ki se berejo med delovanjem, trading pa še Service brez lastnega naslova (headless) za gRPC. Deli platforme okrog uradnih chartov dodajo svoje nastavitve:
-broker okrog uradnega charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus in Grafana, gateway ob
-chartih Traefik in cert-manager.
+NetworkPolicy in preizkus, ki pokliče sondo zdravja. NetworkPolicy je privzeto izklopljena in v `values-prod.yaml`
+vklopljena ([10](10-vecnajemnistvo.md)). Storitve s ključi, ki se berejo med delovanjem, dobijo še drugo ConfigMap, trading
+pa Service brez lastnega naslova (headless) za gRPC. Deli platforme okrog uradnih chartov dodajo svoje nastavitve: broker
+okrog charta NATS, observability okrog chartov Fluent Bit, Loki, Prometheus, Tempo in Grafana, gateway ob chartih Traefik in
+cert-manager.
 
 V gručo charte namesti Argo CD. Ukaza `helm upgrade` za storitve ne poganja nihče: Argo CD chart izriše s Helmom,
 uveljavi izid in požene preizkus ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Tudi seznam vsega, kar teče, je majhen
@@ -90,6 +90,10 @@ Azure.
 
 ## Dokazi
 
+- **AKS:** [prva namestitev](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) je iz istih chartov v dobrih
+  štirih minutah po namestitvi Argo CD postavila dvanajst naših delov, Traefik in cert-manager;
+  [posodobitev storitve tenants](https://github.com/RSO-ekipa10/deployments/actions/runs/51826607408) je bila commit v
+  `deployments` ([6](06-cevovod-ci-cd.md#dokazi)).
 - `helm lint` in `helm template` z vrednostmi dev in prod v vsakem pull requestu storitve.
 - Workflow [`check`](https://github.com/RSO-ekipa10/deployments/actions/workflows/check.yml) v `deployments` ob vsaki
   izdani različici izriše vse aplikacije z istimi charti, commiti in parametri kot Argo CD in jih preveri proti shemam
@@ -106,7 +110,6 @@ Azure.
 
 ## Omejitve in naslednji koraki
 
-- Prva namestitev in posodobitev v gruči AKS ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
-- Pet chartov (markets, trading, market-data, market-maker, observability) še nima anotacije za Argo CD, zato
-  njihovih različic v `deployments` še ni.
+- Charta market-data in observability še nimata anotacije za Argo CD, zato ju v gruči še ni.
+- Vrnitev na prejšnjo različico v AKS še ni preizkušena.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.

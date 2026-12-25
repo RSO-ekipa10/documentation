@@ -133,7 +133,7 @@ dejanja 5 minut, povezava iz pošte 5 minut. Preverjanje realma zavrne daljše.
 **Varnostne nastavitve.** TLS za zunanje zahteve, zaščita pred ugibanjem gesel (brute force), gesla vsaj 12 znakov,
 žeton dostopa velja 5 minut, žeton za osvežitev se lahko uporabi enkrat, brez žetonov offline. V vrednostih prod
 NetworkPolicy do Keycloaka spusti samo prehod, preverjanje žetonov na prehodu in pode v `prod`, do vrat za upravljanje
-pa samo opazovanje (v AKS velja, ko je vklopljeno uveljavljanje, [10](10-vecnajemnistvo.md)).
+pa samo opazovanje (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)).
 
 **Preverjanje realma.** `src/realm-check.ts` ob vsakem testu preveri datoteko realma: dovoljeni so le znani odjemalci,
 vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Preslikovalnik, ki bi v žeton lahko zapisal
@@ -195,13 +195,14 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
   exists*, zavrne napačno geslo, od računa z enkratno kodo zahteva kodo in poveže šele nato. Zahteva za drug naslov ne
   spremeni ničesar.
 - Prijava, registracija, preklop organizacije in strani po vlogah v spletnem vmesniku ([15](15-graficni-vmesnik.md)).
+- AKS, 25. 12. 2026: realm odgovarja na javnem naslovu, prijavna stran ponudi registracijo, ponastavitev gesla in Google.
+  API brez žetona vrne 401, `/admin` in `/realms/master` sta od zunaj zaprta (403).
 
 ## Omejitve in naslednji koraki
 
-- Keycloak v AKS še ni tekel. Pošiljanje prek Gmaila in prijavo s pravim Googlom preverimo ob prvi namestitvi; brez
-  naslova pošiljatelja in prijave za pošto se Keycloak ne zažene.
-- Odjemalec pri Googlu se ustvari ob namestitvi. Dokler `GOOGLE_CLIENT_ID` in `GOOGLE_CLIENT_SECRET` nista v
-  `IDENTITY_ENV`, se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
+- V AKS še nismo poslali potrditvene pošte prek Gmaila in se še nismo prijavili s pravim računom Google.
+- Odjemalca pri Googlu je treba ustvariti ročno. Brez `GOOGLE_CLIENT_ID` in `GOOGLE_CLIENT_SECRET` v `IDENTITY_ENV` ter brez
+  naslova pošiljatelja in prijave za pošto se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
   nadomestnega odjemalca ne pozna.
 - Kar ostane odprto: kdor pozna geslo računa ali bere njegov poštni predal (ponastavitev), ima račun, pri skrbniku
   platforme tudi povezavo z Googlom. Na strani za geslo obstoječega računa lahko oseba vpiše drugo uporabniško ime in

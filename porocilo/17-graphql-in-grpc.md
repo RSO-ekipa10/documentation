@@ -30,7 +30,7 @@ market-data na svoje tri poizvedbe (seznam trgov, en trg, zgodovina cen) odgovar
   kontrolno vsoto. V cevovodu tradinga `buf breaking` zavrne spremembo, ki bi podrla starejšega odjemalca
   ([6](06-cevovod-ci-cd.md)).
 - **Dostop.** V metapodatku `authorization` gre isti žeton storitve kot pri REST; trading sprejme samo odjemalca
-  `payments`. Prehod teh vrat ne usmerja, NetworkPolicy (v produkciji še izklopljena) pa jih dovoli le podom payments.
+  `payments`. Prehod teh vrat ne usmerja, NetworkPolicy pa jih dovoli le podom payments.
 - **Nikoli dvakrat.** gRPC in REST izvedeta isti primer uporabe z istim zapisom po id dviga, zato ponovitev prek drugega
   protokola vrne shranjeni izid. Dokončna sta samo dva odgovora: bremenitev je uspela ali pa kreditov ni dovolj. Po vsakem
   drugem dvig počaka in opravilo vpraša znova.
@@ -83,6 +83,8 @@ market-data na svoje tri poizvedbe (seznam trgov, en trg, zgodovina cen) odgovar
 
 ## Omejitve in naslednji koraki
 
-- V AKS še ni tekel; preveriti je treba iskanje podov prek DNS gruče.
+- payments in trading v AKS tečeta s to nastavitvijo, dviga pa tam še ni bilo. Preveriti je treba klic in iskanje podov prek
+  DNS gruče.
+- market-data v AKS še ni nameščena.
 - Na novo dodan pod dobi prvo bremenitev šele, ko se konča ena od obstoječih povezav (izmerjeno 4 min 22 s).
 - Poizvedbo GraphQL uporabiti na strani trga.

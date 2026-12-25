@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| da | 6 | ○ gruča in prijava sta pripravljeni, aplikacija v oblaku še ni tekla |
+| da | 6 | ✓ aplikacija v Azure teče od 25. 12. 2026, dosegljiva je takrat, ko je gruča vklopljena |
 
 ## Zahteva
 
@@ -10,8 +10,8 @@ Namestite aplikacijo v oblačnem okolju.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| Oblačna platforma | ◐ | Microsoft Azure: gruča AKS `rso-cluster` obstaja in je ustavljena, identiteta za prijavo je narejena; aplikacija še ni nameščena |
-| Javno dostopna gruča in aplikacija | ○ | prek API prehoda s certifikatom Let's Encrypt, po prvem vklopu in takrat, ko je gruča vklopljena |
+| Oblačna platforma | ✓ | Microsoft Azure: gruča AKS `rso-cluster` |
+| Javno dostopna gruča in aplikacija | ✓ | <https://chance-ekipa10.denmarkeast.cloudapp.azure.com>, prek API prehoda s certifikatom Let's Encrypt; naslov odgovarja samo, ko je gruča vklopljena |
 
 ## Kaj smo naredili
 
@@ -21,9 +21,10 @@ Gruča AKS teče samo, ko jo potrebujemo. Vklopi in izklopi jo workflow
 pa jo izklopi sam. Kaj teče v gruči, je zapisano v istem repozitoriju; po vklopu Argo CD od tam prinese najnovejše
 različice ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)).
 
-Prijava v Azure je narejena in deluje. Različice devetih storitev in delov platforme se izdajajo v `deployments` in čakajo na prvi vklop.
-Aplikacija v Azure še ni tekla in workflow `cluster` prave gruče še ni vklopil; izdane dele smo preizkusili v lokalnem
-Kubernetesu.
+25. 12. 2026 je `cluster` aplikacijo prvič namestil v Azure. V gruči so tekli tenants, payments, audit, markets, trading,
+market-maker, spletna stran, plačilni ponudnik, prehod, Keycloak, baza in posrednik. Uro pozneje je isti workflow naredil
+kopijo baz in gručo ustavil. market-data in observability se še ne izdajata, zato v gruči še ni cen in grafikonov, Grafane
+in skupnih dnevnikov.
 
 ## Kako deluje
 
@@ -51,6 +52,10 @@ flowchart LR
   prostora `prod`.
 - **Imenski prostori.** `prod` za storitve, bazo in posrednik; `gateway` za Traefik in oauth2-proxy; `cert-manager`
   za cert-manager; `monitoring` za opazovanje; `argocd` za Argo CD. Njegova stran ni javna.
+- **Omrežna pravila.** Omrežje gruče je Cilium, ki uveljavlja NetworkPolicy. Vklopili smo ga pred prvo namestitvijo; prej
+  je AKS pravila prezrl ([10](10-vecnajemnistvo.md)).
+- **Eno ali dve vozlišči.** Samodejno skaliranje doda drugo vozlišče, ko kateri pod na prvem nima prostora, in ga odstrani,
+  ko ni več potrebno.
 - **Javni dostop.** Javni naslov ima samo Traefik (Service tipa LoadBalancer). Azure mu da stalno ime
   `chance-ekipa10.denmarkeast.cloudapp.azure.com`, ki ostane isto tudi, ko se naslov zamenja, zato lastne domene ne
   potrebujemo. cert-manager za to ime pridobi certifikat Let's Encrypt prek izziva HTTP-01, prehod pa preusmeri HTTP na
@@ -63,17 +68,18 @@ flowchart LR
 
 | Kaj | Kdaj plačamo | Koliko |
 |---|---|---|
-| vozlišče gruče (Standard_DS2_v2) | vsako uro, ko teče | okoli 0,14 USD na uro |
+| eno vozlišče (Standard_DS2_v2) | vsako uro, ko teče | okoli 0,14 USD na uro |
+| cela gruča z dvema vozliščema | vsako uro, ko teče | okoli 0,35 USD na uro |
 | javni naslov gruče | vedno | okoli 3,4 EUR na mesec |
-| diski s podatki | vedno, po prvi namestitvi | okoli 2 USD na mesec |
-| javni naslov aplikacije (Traefik) | vedno, po prvi namestitvi | izmerimo po prvi namestitvi |
+| diski s podatki | vedno, od prve namestitve | okoli 2 USD na mesec |
+| javni naslov aplikacije (Traefik) | vedno, od prve namestitve | še ni izmerjeno |
 
-Strošek ustavljene gruče smo izmerili: decembra 2026 je do 23. v mesecu nastalo 2,42 EUR, napoved za cel mesec je 3,39
-EUR, vse za en javni naslov. Vozlišča, njihovi diski in nadzorna ravnina (control plane) ustavljene gruče v obračunu
-niso. Druge vrednosti so po ceniku.
+Strošek ustavljene gruče smo izmerili pred prvo namestitvijo: decembra 2026 je do 23. v mesecu nastalo 2,42 EUR, napoved
+za cel mesec je bila 3,39 EUR, vse za en javni naslov. Vozlišča, njihovi diski in nadzorna ravnina (control plane)
+ustavljene gruče v obračunu niso. Druge vrednosti so po ceniku.
 
-Največ stane vozlišče. Če bi teklo ves mesec (730 ur), bi samo zanj plačali približno 102 USD in v enem mesecu
-porabili ves študentski kredit (okoli 100 USD); pri 40 urah uporabe na mesec stane manj kot 6 USD.
+Aplikacija zdaj potrebuje dve vozlišči. Če bi gruča tekla ves čas, bi študentski kredit (okoli 100 USD) porabila v
+približno dvanajstih dneh; 40 ur uporabe na mesec stane okoli 14 USD.
 
 ## Analiza
 
@@ -83,32 +89,62 @@ porabili ves študentski kredit (okoli 100 USD); pri 40 urah uporabe na mesec st
   naslednjega vklopa zahteva 15 do 30 minut.
 - **Izklop je samodejen, vklop ročen.** Pozabljena gruča bi tekla vso noč in porabila kredit; pozabljen vklop ne stane
   nič.
+- **Zmanjkalo je rezerviranega procesorja, ne pomnilnika.** Vsak zabojnik ima zahtevo za CPU in pomnilnik ter omejitev
+  pomnilnika, zato Kubernetes ve, koliko podov gre na vozlišče. Ob prvi namestitvi so zahteve na enem vozlišču zasedle 99 %
+  procesorja in 58 % pomnilnika. Načrtovali smo eno vozlišče, drugo pa samo za konice. Zahteva je rezervacija, ne poraba:
+  če bo meritev pokazala, da storitve potrebujejo manj, jih bomo znižali in prihranili drugo vozlišče.
+- **Lahke komponente.** Velikost vozlišč omejuje študentski kredit, zato en strežnik PostgreSQL namesto sedmih, NATS
+  namesto Kafke in Loki namesto Elasticsearch.
 - **Baza ostane v gruči.** Upravljan PostgreSQL bi tekel ves čas in bi po ceniku stal okoli 19 USD na mesec, za bazo,
   ki je nihče ne vpraša, ko so storitve ugasnjene. Najmanjši dovoli tudi manj povezav, kot jih imajo naše vloge skupaj
   ([3](03-podatkovna-baza-za-vsako-mikrostoritev.md)). Cena: za varnostne kopije skrbimo sami.
 - **Ustavitev namesto brisanja gruče.** Izbrisana gruča bi bila še cenejša, a bi morali diske, skrivnosti in certifikat
   hraniti zunaj nje. Dokler ustavljena stane nekaj evrov na mesec, se to ne splača.
-- **Majhna gruča.** Velikost vozlišč omejuje študentski kredit, zato smo izbrali lahke komponente: en strežnik
-  PostgreSQL namesto sedmih, NATS namesto Kafke, Loki namesto Elasticsearch. Vsak zabojnik ima zahtevo za CPU in
-  pomnilnik ter omejitev pomnilnika, zato Kubernetes ve, koliko podov gre na vozlišče.
 - **Ena gruča in eno okolje.** Ločena gruča za testiranje bi podvojila stroške; razvoj in testi tečejo lokalno in v
   cevovodu.
 
 ## Dokazi
 
-- **Prijava v Azure.** [Zagon `rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51325714912) z dne
-  23. 12. 2026 se je z OIDC prijavil v Azure in prebral stanje gruče (`Stopped`).
-- **Izdane različice:** [`apps/versions`](https://github.com/RSO-ekipa10/deployments/tree/main/apps/versions).
-- **Lokalni Kubernetes:** prva namestitev, nova in neuspela različica ter zagon vsega hkrati, tabela v
-  [6. Cevovod CI/CD](06-cevovod-ci-cd.md#dokazi).
-- Ob prvi namestitvi: javni naslov, posnetki zaslona aplikacije v oblaku in izpis `kubectl get pods -A`.
+**[Prva namestitev](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735)**, 25. 12. 2026, na gruči, ki je
+že tekla z enim vozliščem in brez aplikacije. Zelena je bila po 6 minutah in 2 sekundah:
 
-## Naslednji koraki
+| Čas od začetka | Kaj je bilo narejeno |
+|---|---|
+| 0 min 51 s | skrivnosti nastavljene |
+| 1 min 48 s | Argo CD nameščen |
+| 3 min 1 s | prva dela (web in payment-provider) sta prestala preizkus |
+| 4 min 54 s | pripravljeni baza, posrednik in večina storitev |
+| 5 min 53 s | vseh 17 aplikacij Argo CD usklajenih in zdravih, zadnji Keycloak |
 
-1. Gručo zmanjšati na eno vozlišče in samodejno skaliranje nastaviti na eno do dve (zdaj je nastavljeno na dve do
-   pet), nato vklopiti uveljavljanje NetworkPolicy ([10](10-vecnajemnistvo.md)).
-2. Prvi vklop z workflowom `cluster`. Do zdaj sta vklop in izklop preizkušena samo proti nadomestku za Azure.
-3. Izdati še markets, trading, market-data, market-maker in observability.
-4. Preveriti vse, kar lokalno ni dokazljivo: javno ime, certifikat Let's Encrypt, diske in to, da so podatki po
-   izklopu in ponovnem vklopu še tam.
-5. Izmeriti čas od vklopa do delujoče aplikacije, porabo pomnilnika na vozlišču in stroške ustavljene gruče s podatki.
+Drugo vozlišče je bilo pripravljeno po približno minuti in pol. Nekaj podov se je medtem znova zagnalo in opomoglo brez
+ročnega posega ([11](11-preverjanje-zdravja.md)). Certifikat Let's Encrypt je prišel v prvem poskusu.
+
+**Od zunaj**, prek javnega naslova:
+
+| Zahteva | Odgovor |
+|---|---|
+| `http://...` | `301` na `https://...` |
+| `/` | `200`, z glavama HSTS in Content-Security-Policy |
+| `/realms/chance` (Keycloak) | `200` |
+| `/v1/me`, `/v1/markets` brez žetona | `401` |
+| `/admin`, `/realms/master`, `/v1/internal/...` | `403` |
+
+**Pomnilnik v uporabi:** storitve Node.js 30 do 40 MiB vsaka, Keycloak 480 MiB, Argo CD skupaj okoli 370 MiB, PostgreSQL
+140 MiB, spletni strežnik 3 MiB.
+
+**[Izklop](https://github.com/RSO-ekipa10/deployments/actions/runs/51827889270)** uro pozneje: kopija vseh baz v 24 s, nato
+ustavitev, ki jo je Azure potrdil po 1 minuti in 39 sekundah.
+
+**Nova različica v delujoči gruči:** samodejna posodobitev storitve tenants, [6](06-cevovod-ci-cd.md#dokazi). Kaj je
+izdano, kaže [`apps/versions`](https://github.com/RSO-ekipa10/deployments/tree/main/apps/versions).
+
+## Omejitve in naslednji koraki
+
+1. **V Azure še ni preizkušeno:** glavni tok v brskalniku (od registracije do dviga), zagon ustavljene gruče z workflowom,
+   podatki po izklopu in ponovnem vklopu, vrnitev neuspele različice, obnova iz varnostne kopije in zavrnitev povezave, ki je
+   NetworkPolicy ne dovoli.
+2. Izdati še market-data in observability.
+3. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
+   jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
+4. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.
+5. Posnetki zaslona aplikacije v oblaku.
