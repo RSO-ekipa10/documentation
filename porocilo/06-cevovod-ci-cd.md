@@ -77,13 +77,13 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Integracijski testi.** Storitev jih vklopi z vhodom `integration-tests: true`. Tečejo v istem opravilu `test` za
   testi enot, na GitHubovem izvajalcu, in si sami zaženejo, kar potrebujejo: PostgreSQL 18, NATS ali Keycloak v
   vsebniku. Padec ustavi pull request enako kot padec testa enote.
+- **Prijava v Azure brez gesla.** V Azure se prijavi samo repozitorij `deployments`, z OIDC: GitHub izda kratkotrajen
+  žeton za okolje `production`, ki dovoli le vejo `main`, Azure pa ga zamenja za dostop do gruče. V GitHubu ni
+  shranjenega gesla za oblak. Repozitoriji storitev prijave nimajo ([22. Terraform](22-terraform.md)).
 - **Združljivost s prejšnjo različico.** Med posodobitvijo dve različici strežeta iste odjemalce iz iste baze. Opravilo
   `test` zato pull request primerja z vejo `main`: `oasdiff` zavrne spremembo pogodbe OpenAPI, ki bi podrla
   odjemalca, preverjanje migracij pa spremembo že izvedene migracije in novo, ki prejšnji različici kaj vzame
   (izbris, preimenovanje, obvezen stolpec). Namerna sprememba potrebuje zapisan razlog, ki je del pregleda.
-- **Prijava v Azure brez gesla.** V Azure se prijavi samo repozitorij `deployments`, z OIDC: GitHub izda kratkotrajen
-  žeton za okolje `production`, ki dovoli le vejo `main`, Azure pa ga zamenja za dostop do gruče. V GitHubu ni
-  shranjenega gesla za oblak. Repozitoriji storitev prijave nimajo ([22. Terraform](22-terraform.md)).
 - **Skrivnosti** ne gredo skozi cevovod storitve. Workflow `cluster` v `deployments` iz organizacijskih skrivnosti
   naredi objekte Secret ([14](14-upravljanje-s-konfiguracijo.md)). Izdana različica je javna, zato skupni workflow
   vrednosti iz skrivnosti pri izdaji zavrne.
