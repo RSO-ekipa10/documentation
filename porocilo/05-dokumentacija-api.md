@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 4 | ◐ pogodbe in primeri so; primeri manjkajo še pri markets in trading |
+| ne | 4 | ✓ narejeno |
 
 ## Zahteva
 
@@ -10,9 +10,9 @@ Ustvarite dokumentacijo za API.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, payment-provider in audit-export |
+| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, market-data, payment-provider in audit-export |
 | Formati zahtev in odgovorov | ✓ | sheme v pogodbah, preverjene s testi |
-| Primeri tovorov | ◐ | pri vseh zahtevah in odgovorih v tenants, payments, audit, payment-provider in audit-export; pri markets in trading še ne |
+| Primeri tovorov | ✓ | v pogodbah vseh naštetih storitev; test zavrne telo brez primera |
 | Sporočila o napakah za vsako storitev | ✓ | enotna oblika RFC 9457 s stalnim poljem `code` |
 
 ## Kaj smo naredili
@@ -62,18 +62,17 @@ pogodbo, ločeno od javne. Bremenitev prek gRPC ima pogodbo v Protocol Buffers
 - [tenants/contracts](https://github.com/RSO-ekipa10/tenants/tree/main/contracts),
   [payments/contracts](https://github.com/RSO-ekipa10/payments/tree/main/contracts),
   [trading/contracts](https://github.com/RSO-ekipa10/trading/tree/main/contracts),
+  [markets/contracts](https://github.com/RSO-ekipa10/markets/tree/main/contracts),
+  [market-data/contracts](https://github.com/RSO-ekipa10/market-data/tree/main/contracts) (tudi shema GraphQL),
   [audit/contracts](https://github.com/RSO-ekipa10/audit/tree/main/contracts) (tudi pravilo verige zgoščenih vrednosti
   s primerom, da jo lahko preveri kdorkoli).
 - Testi pogodb v `tests/` vsake storitve; v audit-export testi držijo funkcijo enako njeni pogodbi in vsak klic
   storitve audit enak kopiji pogodbe te storitve. Funkcija vnose, ki jih prebere, preveri proti tej pogodbi tudi med
   delovanjem ([16](16-serverless-funkcija.md)).
-
 - Testi primerov: telo brez primera, primer, ki ne ustreza shemi, ali napaka z napačnim naslovom ustavi cevovod. V audit
   test znova izračuna zgoščene vrednosti vnosov, v audit-export iz primera strani sledi nastaneta natanko prikazani
   datoteki CSV in JSON Lines.
 
 ## Omejitve in naslednji koraki
 
-- Primeri zahtev in odgovorov v pogodbah markets in trading.
-- Pogodba za market-data, ko dobi bralni model.
 - Prikaz pogodb v brskalniku (Redoc ali Swagger UI).

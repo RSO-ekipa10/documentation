@@ -26,9 +26,10 @@ organizacijami uporabnik preklopi s ponovno prijavo.
 
 1. Skrbnik organizacije napiše osnutek trga: vprašanje, čas zaprtja, začetno ceno DA in znesek financiranja.
 2. Ob odprtju trading z njegovega računa vzame financiranje in ga da botu tega trga (saga v storitvi markets).
-3. Bot (market-maker) v knjigi naročil postavi ponudbe DA in NE. Trading pare delnic naredi iz botovih kreditov,
-   ko jih nakup potrebuje.
-4. Trgovci kupujejo s tržnimi naročili: nakup vzame najcenejše ponudbe ene strani.
+3. Bot (market-maker) v knjigo naročil postavi do pet ponudb DA in pet ponudb NE. Trading pare delnic naredi iz botovih
+   kreditov, ko jih nakup potrebuje.
+4. Trgovci kupujejo s tržnimi naročili: nakup vzame najcenejše ponudbe ene strani. Do zaprtja lahko delnice tudi prodajo;
+   API to že podpira, spletna stran še ne.
 5. Ob času zaprtja markets trg zapre sam, skrbnik ga lahko zapre tudi prej. Skrbnik ga nato razreši z DA ali NE, ali z
    INVALID, če na vprašanje ni mogoče odgovoriti. Trading v isti transakciji izplača zmagovalne delnice, pri INVALID pa
    trgovcem vrne vplačano; ustvarjalec trga dobi, kar ostane.
@@ -50,7 +51,7 @@ flowchart LR
 
   payments -->|"HTTP: plačila, izplačila"| provider
   provider -.->|"podpisani webhook"| gw
-  payments -->|"HTTP: bremenitev"| trading
+  payments -->|"gRPC: bremenitev"| trading
   markets -->|"HTTP: financiranje"| trading
   maker["market-maker"] -->|"HTTP: ponudbe bota"| trading
   tenants -->|"Admin API"| identity
@@ -72,8 +73,8 @@ flowchart LR
   identity --- db
 ```
 
-Polne črte so sinhroni klici HTTP, črtkane dogodki prek posrednika sporočil (puščica kaže od objavitelja k
-bralcu).
+Polne črte so sinhroni klici (HTTP, bremenitev gRPC), črtkane dogodki prek posrednika sporočil (puščica kaže od
+objavitelja k bralcu).
 
 - **Ena javna vstopna točka.** Vse zahteve, tudi spletna aplikacija in webhooki plačilnega ponudnika, gredo skozi
   API prehod. Prehod zaključi TLS, preveri žeton in grobo vlogo, omeji število zahtev in usmeri zahtevo po predponi
@@ -90,8 +91,8 @@ bralcu).
   dopolnjuje. Druge storitve kredite zahtevajo s klicem in jih nikoli ne hranijo same
   ([12. Event sourcing in CQRS](12-event-sourcing-in-cqrs.md)).
 - **Pot v gručo.** Cevovod storitve zgradi sliko in novo različico zapiše v repozitorij `deployments`, Argo CD v gruči
-  jo prevzame ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Gruča teče samo, ko jo potrebujemo
-  ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
+  jo prevzame ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Gruča teče samo, ko jo potrebujemo; aplikacija je v njej prvič
+  tekla 25. 12. 2026, še brez market-data in observability ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
 
 ## Mikrostoritve
 
@@ -101,8 +102,8 @@ bralcu).
 | [payments](https://github.com/RSO-ekipa10/payments) | pologi in dvigi prek plačilnega ponudnika, saga dviga s povračilom | baza `payments` | Erik |
 | [audit](https://github.com/RSO-ekipa10/audit) | revizijska sled vseh poslovnih dogodkov z verigo zgoščevalnih vrednosti | baza `audit` | Erik |
 | [markets](https://github.com/RSO-ekipa10/markets) | trgi in njihovo življenje: osnutek, odpiranje, odprt, zaprt, razrešen | baza `markets` | Dominik |
-| [trading](https://github.com/RSO-ekipa10/trading) | knjiga kreditov in delnic, nakupi, poravnava trgov | baza `trading` | Dominik |
-| [market-data](https://github.com/RSO-ekipa10/market-data) | bralni model: seznami trgov in zgodovina cen (zaenkrat ogrodje) | baza `market_data` | Dominik |
+| [trading](https://github.com/RSO-ekipa10/trading) | knjiga kreditov in delnic, nakupi in prodaje, poravnava trgov | baza `trading` | Dominik |
+| [market-data](https://github.com/RSO-ekipa10/market-data) | bralni model: seznami trgov s cenami in zgodovina cen, prek REST in GraphQL | baza `market_data` | Dominik |
 | [market-maker](https://github.com/RSO-ekipa10/market-maker) | bot, ki na vsakem odprtem trgu drži ponudbe DA in NE | brez baze | Dominik |
 
 ## Ostali repozitoriji
@@ -115,7 +116,7 @@ bralcu).
 | [gateway](https://github.com/RSO-ekipa10/gateway) | API prehod: Traefik, oauth2-proxy, cert-manager |
 | [database](https://github.com/RSO-ekipa10/database) | strežnik PostgreSQL z bazo in vlogo za vsako storitev |
 | [broker](https://github.com/RSO-ekipa10/broker) | posrednik sporočil NATS JetStream |
-| [observability](https://github.com/RSO-ekipa10/observability) | Fluent Bit, Loki, Prometheus in Grafana |
+| [observability](https://github.com/RSO-ekipa10/observability) | Fluent Bit, Loki, Prometheus, Tempo in Grafana |
 | [audit-export](https://github.com/RSO-ekipa10/audit-export) | brezstrežniška funkcija za izvoz revizijske sledi |
 | [deployments](https://github.com/RSO-ekipa10/deployments) | kaj teče v gruči: različica vsake storitve, Argo CD, vklop in izklop gruče |
 | [infrastructure](https://github.com/RSO-ekipa10/infrastructure) | Terraform za prijavo v Azure in nastavitve organizacije GitHub, omejitve imenskega prostora `prod` |
@@ -135,4 +136,4 @@ bralcu).
 | Zabojniki in namestitev | Docker, Docker Hub, Helm, Kubernetes (Azure AKS) |
 | Dostava | GitHub Actions s skupnim workflowom za vse storitve, Argo CD v gruči |
 | Infrastruktura | Terraform (azurerm, github) |
-| Opazovanje | Fluent Bit, Loki, Prometheus, Grafana |
+| Opazovanje | Fluent Bit, Loki, Prometheus, OpenTelemetry s Tempo, Grafana |
