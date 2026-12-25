@@ -29,7 +29,7 @@ posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storit
 | Klic | Časovna omejitev | Ponovni poskusi | Odklopnik |
 |---|---|---|---|
 | payments → payment-provider | da, `PROVIDER_TIMEOUT_MS` (3 s) na poskus | do 3 poskusi, vsak z istim ključem `Idempotency-Key` | da |
-| payments → trading (bremenitev) | da, `TRADING_TIMEOUT_MS` (3 s) na poskus; žeton storitve pred njim pod `KEYCLOAK_TIMEOUT_MS` | do 3 poskusi, bremenitev je idempotentna po id dviga | da, ločen za trading in za žeton pri Keycloaku |
+| payments → trading (bremenitev, gRPC) | da, `TRADING_TIMEOUT_MS` (3 s) na poskus; žeton storitve pred njim pod `KEYCLOAK_TIMEOUT_MS` | do 3 poskusi, bremenitev je idempotentna po id dviga | da, ločen za trading in za žeton pri Keycloaku |
 | payment-provider → payments (webhook) | da, 5 s | do 8 poskusov z naraščajočim premorom; hkrati največ 5 | ne; dogodek počaka na svoj naslednji poskus |
 | markets → trading (financiranje) | da | da, idempotentno po id trga | da |
 | market-maker → trading | da, na poskus | samo branja; postavljanje ponudb nikoli | en za vse klice, odpre se po zaporednih napakah |

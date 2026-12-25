@@ -28,7 +28,8 @@ pogodbo, ločeno od javne. Bremenitev prek gRPC ima pogodbo v Protocol Buffers
 - **Pogodba najprej.** Pogodba nastane pred kodo; storitev, ki kliče drugo, ima v `contracts/outgoing/` opis klicev,
   ki jih pričakuje, in v `contracts/external/` kopijo tuje pogodbe s kontrolno vsoto.
 - **Testi pogodb.** Testi preverijo, da ima vsaka pot v kodi svojo operacijo v pogodbi in obratno, ter da vsak odgovor
-  ustreza shemi. Sprememba API-ja brez spremembe pogodbe zato ne gre skozi cevovod.
+  ustreza shemi. Sprememba API-ja brez spremembe pogodbe zato ne gre skozi cevovod, prav tako ne sprememba, ki bi
+  podrla obstoječega odjemalca ([6](06-cevovod-ci-cd.md)).
 - **Primeri.** Vsako telo zahteve in odgovora v pogodbi ima cel primer z uresničljivimi vrednostmi; kjer ima en status
   več kod napak, ima vsaka svojega. Besedila napak so taka, kot jih storitev res pošlje. Vnosi revizijske sledi v
   primeru so prava veriga: bralec lahko na njih preveri pravilo zgoščenih vrednosti.

@@ -11,7 +11,7 @@ Implementirajte večnajemniško arhitekturo.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Večnajemništvo na nivoju mikrostoritev | ✓ | najemnik iz žetona, preverjanje v vsaki storitvi |
-| Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika, v tenants politika vrstic (RLS) |
+| Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika, v skupnih tabelah (tenants, deljene povezave v markets) tudi politika vrstic (RLS) |
 | Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy, kvota imenskega prostora `prod`; preizkušeno v lokalnem Kubernetesu, v AKS še ne |
 | Delovanje z več najemniki | ✓ | dve organizaciji v lokalnem prikazu, ločeni trgi in krediti |
 
@@ -61,6 +61,10 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   politiko vrstic (row-level security): vsaka poizvedba teče v transakciji, ki pove, za katero organizacijo,
   uporabnika ali kodo vabila gre. Brez tega ne vidi ničesar. Politika velja tudi za lastnika tabel (`FORCE`), vloga
   storitve pa nima pravice, da bi jo obšla.
+- Enako v markets: trgi so v shemi najemnika, deljene povezave vseh organizacij pa v eni tabeli, ker povezavo odpre tudi
+  nekdo, ki organizacije še nima. Poizvedba pove, ali gre za povezave ene organizacije ali za eno povezavo po
+  zgoščeni vrednosti njenega žetona. V bazi ni žetona, le njegova vrednost SHA-256; povezava, ki je potekla ali je bila
+  preklicana, se z e-poštnimi naslovi vred izbriše po 30 dneh.
 - Eno organizacijo lahko obnovimo iz nočne kopije ali odstranimo iz vseh storitev, ne da bi se dotaknili drugih. Za
   odhod je v repozitoriju database opisan postopek: izvoz revizijske sledi, ustavitev, izbris shem in vrstic v vsaki
   storitvi z izpisom, kaj je bilo izbrisano, in izbris organizacije v Keycloaku. Dogodki in kopije potečejo sami.
@@ -90,8 +94,9 @@ Za vsak nivo smo primerjali tri modele:
 - **Skupne namestitve** so na majhni gruči edina razumna izbira: imenski prostor na najemnika bi vsako organizacijo
   podražil za vse storitve. Ločitev je zato v storitvah in bazah, ne v podih. Če bi bilo treba, lahko eno organizacijo
   premaknemo v svoj imenski prostor (most), ker najemnik že potuje v vsakem dogodku in vsakem žetonu.
-- **Dve ključavnici, kjer so tabele skupne.** Pogoj v poizvedbi lahko kdo pozabi, zato ga v tenants preveri še baza.
-  Iz petih poizvedb smo pogoj namenoma odstranili, po enega naenkrat, in tuja vrstica se ni pokazala. Drugod ima
+- **Dve ključavnici, kjer so tabele skupne.** Pogoj v poizvedbi lahko kdo pozabi, zato ga v tenants in pri deljenih povezavah
+  preveri še baza. Iz petih poizvedb v tenants in dveh v markets smo pogoj namenoma odstranili, po enega naenkrat, in
+  tuja vrstica se ni pokazala. Drugod ima
   vsaka organizacija svojo shemo, zato bi politika vrstic branila isto. Cena: branje zunaj večje transakcije naredi
   tri kratke poti do baze več.
 - **Delež mest namesto omejitve na minuto.** Omejitev na minuto na prehodu bi štela zahteve, ne bremena, prehod pa

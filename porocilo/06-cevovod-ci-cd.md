@@ -40,7 +40,7 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 
 | Repozitorij | Dogodek | Opravila | Kaj se zgodi |
 |---|---|---|---|
-| storitev | pull request | `test` | lint workflowov, `npm ci`, lint, preverjanje tipov, testi s pokritostjo, integracijski testi (tenants, payments, audit, identity), `helm lint` in preverjanje sheme charta z vrednostmi dev in prod, preverjanje, da vrednosti prod nimajo lokalnih naslovov, gradnja slike brez objave |
+| storitev | pull request | `test` | lint workflowov, preverjanje, da pogodbe in migracije delujejo s prejšnjo različico, `npm ci`, lint, preverjanje tipov, testi s pokritostjo, integracijski testi (tenants, payments, audit, identity), `helm lint` in preverjanje sheme charta z vrednostmi dev in prod, preverjanje, da vrednosti prod nimajo lokalnih naslovov, gradnja slike brez objave |
 | storitev | push v `main` | `test` → `build` → `release` | slika se zgradi enkrat in objavi na Docker Hub kot `sha-<commit>`; različica se zapiše v `deployments` |
 | storitev | ročni zagon | `release` | znova izda sliko starejšega commita iz `main`, brez gradnje |
 | deployments | pull request in push v `main` | `check` | izriše vse aplikacije tako kot Argo CD in jih preveri proti shemam Kubernetes |
@@ -85,6 +85,10 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Prijava v Azure brez gesla.** V Azure se prijavi samo repozitorij `deployments`, z OIDC: GitHub izda kratkotrajen
   žeton za okolje `production`, ki dovoli le vejo `main`, Azure pa ga zamenja za dostop do gruče. V GitHubu ni
   shranjenega gesla za oblak. Repozitoriji storitev prijave nimajo ([22. Terraform](22-terraform.md)).
+- **Združljivost s prejšnjo različico.** Med posodobitvijo dve različici strežeta iste odjemalce iz iste baze. Opravilo
+  `test` zato pull request primerja z vejo `main`: `oasdiff` zavrne spremembo pogodbe OpenAPI, ki bi podrla
+  odjemalca, preverjanje migracij pa spremembo že izvedene migracije in novo, ki prejšnji različici kaj vzame
+  (izbris, preimenovanje, obvezen stolpec). Namerna sprememba potrebuje zapisan razlog, ki je del pregleda.
 - **Skrivnosti** ne gredo skozi cevovod storitve. Workflow `cluster` v `deployments` iz organizacijskih skrivnosti
   naredi objekte Secret ([14](14-upravljanje-s-konfiguracijo.md)). Izdana različica je javna, zato skupni workflow
   vrednosti iz skrivnosti pri izdaji zavrne.
@@ -124,6 +128,10 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   števila potegov z deljenih naslovov.
 - **Pokritost 80 % kot pogoj.** Prag je v nastavitvah testov vsake storitve, zato ga cevovod uveljavi brez posebne
   logike.
+- **Najprej dodaj, šele nato odstrani.** Sprememba sheme ali API-ja gre v dveh pull requestih: novo ob staro, staro pa
+  stran, ko ga nihče več ne uporablja. Prej je bilo to le pravilo v README. Preverjanje smo pognali na 105 že
+  združenih pull requestih: zavrnilo bi dva, oba upravičeno. Ne vidi dogodkov (AsyncAPI) in tega, kaj migracija naredi
+  s podatki.
 - **Integracijski testi kot korak, ne kot svoje opravilo.** Zahtevani pregled pull requesta (`pipeline / test`) ostane
   isti, zato pravil repozitorijev ni bilo treba spreminjati, storitve pa jih vklapljajo postopoma. Napake v SQL,
   migracijah in dogovoru s posrednikom ali Keycloakom najdejo le ti testi. Cena je čas: pri identity približno minuta
