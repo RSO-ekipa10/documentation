@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| da | 5 | ◐ zgrajeno in preizkušeno lokalno, še ne v gruči AKS |
+| da | 5 | ✓ narejeno; v AKS od 25. 12. 2026, brez market-data |
 
 ## Zahteva
 
@@ -18,7 +18,7 @@ arhitekture mikrostoritev ter jih namestite na gručo Kubernetes.
 | Vsaj dve mikrostoritvi poleg GUI | ✓ | sedem: tri (Erik) in štiri (Dominik), [seznam](00-uvod.md#mikrostoritve) |
 | Komunikacija prek HTTP ali sporočil | ✓ | REST prek prehoda, notranji klici HTTP, dogodki v NATS JetStream |
 | Manifesti Kubernetes | ✓ | Helm chart v mapi `helm/` vsakega repozitorija |
-| Storitve, namestitve in podi | ◐ | v chartih (Deployment, Service, ConfigMap, NetworkPolicy); del storitev je tekel v lokalnem Kubernetesu, v AKS še nobena |
+| Storitve, namestitve in podi | ✓ | v chartih (Deployment, Service, ConfigMap, NetworkPolicy); v AKS je teklo šest od sedmih mikrostoritev in spletni vmesnik |
 | Cloud-native koncepti | ✓ | spodaj |
 | Clean architecture | ✓ | plasti, ki jih preverja ESLint, spodaj |
 
@@ -67,8 +67,8 @@ pomnilniku, adapterji pa posebej z integracijskimi testi na pravem PostgreSQL in
   povezave v določenem vrstnem redu.
 - Sonde zdravja za Kubernetes ([11. Preverjanje zdravja](11-preverjanje-zdravja.md)).
 - Slika zabojnika v več stopnjah, uporabnik brez pravic root, osnovna slika pripeta na različico in povzetek (digest). V
-  končni sliki tenants, payments, audit in payment-provider ni npm: tam ga nihče ne požene, večina znanih ranljivosti
-  osnovne slike pa je v njem.
+  končnih slikah storitev, ki se izdajajo, ni npm: tam ga nihče ne požene, večina znanih ranljivosti osnovne slike pa je v
+  njem.
 
 ## Analiza
 
@@ -87,9 +87,10 @@ pomnilniku, adapterji pa posebej z integracijskimi testi na pravem PostgreSQL in
 - Testi enot, pogodb in integracije v vsaki storitvi (`npm test`, `npm run test:integration`), zahtevana pokritost
   80 %; poročila so artefakti cevovoda.
 - `docker compose up` v repozitoriju storitve zažene storitev z njenimi odvisnostmi.
+- [Prva namestitev v AKS](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735): šest mikrostoritev je
+  prestalo svoj preizkus. Vsaka je porabila 30 do 40 MiB pomnilnika ([8](08-namestitev-v-oblak.md#dokazi)).
 
 ## Omejitve in naslednji koraki
 
-- Storitve še ne tečejo v gruči AKS; to je naslednji korak ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
-  Različice tenants, payments in audit so že izdane in čakajo na prvi vklop gruče, ostale štiri še ne.
-- market-data je zaenkrat ogrodje (konfiguracija, sonde, zaustavitev, chart) brez bralnega modela.
+- market-data ima bralni model, API in chart, v gruči pa je še ni, ker se njene različice še ne izdajajo.
+- Gruča ne teče ves čas ([8. Namestitev v oblak](08-namestitev-v-oblak.md)); glavnega toka v brskalniku tam še nismo prešli.
