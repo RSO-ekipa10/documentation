@@ -8,7 +8,7 @@ Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura,
 
 ## Zahteve
 
-Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 23. 12. 2026.
+Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 25. 12. 2026.
 
 Aplikacija v oblaku še ni tekla: ✓ pomeni, da del deluje in je preizkušen drugje (testi, Docker Compose, lokalni
 Kubernetes, cevovod na GitHubu). V gruči AKS ga preverimo ob prvem vklopu
@@ -32,7 +32,7 @@ Kubernetes, cevovod na GitHubu). V gruči AKS ga preverimo ob prvem vklopu
 | 14 | [Upravljanje s konfiguracijo](porocilo/14-upravljanje-s-konfiguracijo.md) | ne | 5 | ✓ |
 | 15 | [Grafični vmesnik](porocilo/15-graficni-vmesnik.md) | da | 5 | ✓ |
 | 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ◐ še ne v Azure |
-| 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ◐ samo gRPC strežnik |
+| 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ◐ spletna stran GraphQL še ne uporablja |
 | 18 | [Event streaming](porocilo/18-event-streaming.md) | ne | 6 | ✓ |
 | 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ◐ še ne v gruči |
 | 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ štiri storitve brez metrik, optimizacija |
