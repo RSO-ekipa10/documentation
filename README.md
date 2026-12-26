@@ -39,11 +39,11 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ◐ observability še ni v gruči |
 | 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ v AKS se še ne zbirajo, optimizacije še ni |
 | 21 | [Vmesna predstavitev](porocilo/21-vmesna-predstavitev.md) | dodatno | 10 | ○ |
-| 22 | [Terraform](porocilo/22-terraform.md) | dodatno | 3 | ◐ uveljavljen, gruča še ni prevzeta |
+| 22 | [Terraform](porocilo/22-terraform.md) | dodatno | 3 | ✓ |
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
 | 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
 
-V točkah osnovnih zahtev (100): ✓ 74, ◐ 26, ○ 0. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
+V točkah osnovnih zahtev (100): ✓ 74, ◐ 26, ○ 0. Dodatne točke (do 25): ✓ 15, ◐ 0, ○ 10.
 
 ## Zgradba poročila
 
