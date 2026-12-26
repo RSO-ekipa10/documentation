@@ -120,8 +120,8 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Zaupanje.** S ključem aplikacije GitHub lahko cevovod vsake storitve spremeni katerokoli datoteko v `deployments`.
   Kdor sme združevati v repozitorij storitve, zato posredno odloča o gruči. V ekipi dveh je to sprejemljivo.
 - **Skupni workflow namesto kopije v vsakem repozitoriju.** Sprememba cevovoda se naredi enkrat in velja za vse
-  storitve. Workflow ima oznake različic (zadnja je `v1.9.0`), da ga storitve lahko pripnejo in novo različico uvajajo
-  postopoma; zaenkrat ga kličejo z `@main`. Cena: storitev, ki potrebuje nekaj posebnega, mora to dodati kot vhod
+  storitve. Workflow ima oznake različic. Osem repozitorijev kliče natanko določen commit zadnjih dveh (`v1.9.0`, `v1.9.1`), novo
+  različico jim predlaga Dependabot; ostali ga kličejo z `@main`. Cena: storitev, ki potrebuje nekaj posebnega, mora to dodati kot vhod
   workflowa ali kot svoje dodatno opravilo.
 - **Izdaja ob vsakem pushu v `main` (continuous deployment)** namesto ročne: sprememb je veliko in so majhne; vsaka
   gre skozi teste in preizkus po namestitvi, neuspeh pa se samodejno povrne.
@@ -140,6 +140,20 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 
 ## Dokazi
 
+- **Kako hitro in kako zanesljivo dostavljamo.** Izmerjeno iz zgodovine repozitorija `deployments` in zagonov workflowa
+  `rollout`, od prve namestitve 25. 12. 2026 ob 18.23 do 26. 12. 2026 ob 15.20, osem repozitorijev:
+
+  | Mera | Vrednost |
+  |---|---|
+  | izdane različice | 33 |
+  | od združitve do preizkušene različice v gruči | mediana 3,2 min, 90 % v 3,8 min, največ 4,4 min |
+  | različice, ki so padle na preizkusu v gruči | 0 |
+  | različice, ki so preizkus prestale, a jih je bilo treba popraviti | 1 od 33 (3 %): audit ni bral dogodkov ([13](13-izolacija-in-toleranca-napak.md#dokazi)) |
+  | od odkritja te napake do popravka v gruči | 14 min; napaka je trajala 84 min |
+
+  Obdobje je kratko in obsega predvsem prve popravke po namestitvi, zato so številke izhodišče in ne trend. Največ povesta
+  zadnji dve: preizkus po namestitvi je bil preozek, zato različica storitve audit zdaj ni pripravljena, dokler ji posrednik
+  zavrača bralce ([audit #19](https://github.com/RSO-ekipa10/audit/pull/19)).
 - **Od združitve do gruče:** prva samodejna posodobitev v AKS, storitev tenants, 25. 12. 2026:
 
   | Ura | Korak |
@@ -182,7 +196,7 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - market-data in observability se še ne izdajata v `deployments`; njuna charta potrebujeta še anotacijo preizkusa za Argo
   CD.
 - Kadar cevovod v `main` pade, izdaje ni in v gruči ostane prejšnja različica, dokler ga nekdo ne popravi ali znova požene.
-- Pogostosti namestitev in deleža neuspelih še ne merimo.
+- Mere dostave preberemo iz zgodovine ročno, nadzorne plošče zanje ni.
 - Argo CD kontrolnih vsot chartov cert-manager in Traefik ne preverja; pripeta je samo različica. sha256 preveri le pull
   request prehoda.
 - Različici Traefika in cert-managerja sta zapisani v dveh repozitorijih (gateway za preverjanje, `deployments` za
