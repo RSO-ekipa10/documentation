@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ metrike vseh storitev se zbirajo in so pregledane tudi v AKS; optimizacije še ni |
+| ne | 6 | ✓ metrike vseh storitev se zbirajo in so pregledane tudi v AKS; ena optimizacija je izmerjena pred spremembo in po njej |
 
 ## Zahteva
 
@@ -12,7 +12,7 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 |---|---|---|
 | Prometheus, Grafana ali podobno | ✓ | Prometheus in Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
 | Ključne metrike (odzivnost, obremenitev) | ✓ | RED v vseh sedmih mikrostoritvah in payment-provider, bazen povezav, lastni števci storitev, Keycloak, prehod Traefik, zaostanek potrošnikov v NATS; izmerjene vrednosti iz AKS so med [dokazi](#dokazi) |
-| Uporaba metrik za optimizacijo | ○ | postopek je opisan, meritev v AKS še sledi |
+| Uporaba metrik za optimizacijo | ✓ | izvoz revizijske sledi prebere dnevnik v 1,2 s namesto v 3,4 s ([dokazi](#dokazi)) |
 
 ## Kaj smo naredili
 
@@ -135,9 +135,11 @@ privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`
   prehod, ki ne teče, ne šteje ničesar in tega pravili ne vidita.
 - **En strežnik Prometheus** brez operatorja (Prometheus Operator) in brez dolgoročne hrambe: zadošča za eno gručo in
   porabi manj pomnilnika. Cena: brez visoke razpoložljivosti nadzora.
-- **Optimizacija.** Postopek: obremenitev z orodjem k6 pred in po spremembi (na primer 20 zahtev na sekundo, 10 minut,
-  dva najemnika), na nadzorni plošči najpočasnejša pot z dovolj prometa (p95), v sledi iste zahteve, kje gre čas
-  (ponovljene poizvedbe, manjkajoč indeks, klic v zanki), ena sprememba, ponovna meritev pod enako obremenitvijo.
+- **Kje optimizirati.** Pri našem prometu so vse poti hitre, zato smo iskali opravilo, na katero uporabnik res čaka. Izvoz
+  celotne revizijske sledi je trajal več sekund, čeprav je ena stran v storitvi audit gotova v nekaj milisekundah. Metrika
+  ene poti tega ne pokaže: počasno je bilo število klicev, ne klic. Večja stran je cenejša od dodatnega pomnilnika,
+  predpomnilnika ali vzporednega branja, ki zaradi kazalcev niti ni mogoče. Cena: ena stran je večja (380 KiB namesto 76)
+  in traja dlje.
 
 ## Dokazi
 
@@ -168,6 +170,20 @@ privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`
   počasnejše: polog, pri katerem je payments najprej prebral še ključe Keycloaka, je trajal 111 ms
   ([sled](19-centralizirano-belezenje.md#dokazi)). Vrednosti veljajo za majhen promet: kaj je ozko grlo, bo pokazala šele
   obremenitev.
+- **Optimizacija izvoza**, 26. 12. 2026. Izvoz bere audit stran za stranjo, funkcija pa teče v drugi regiji kot gruča.
+  Dnevnik dostopa prehoda je za izvoz celotnega dnevnika organizacije (pet izvozov zapored) pokazal:
+
+  | | Prej: 100 vnosov na stran | Potem: 500 vnosov na stran |
+  |---|---|---|
+  | vnosov | 18.855 | 18.927 |
+  | zahtev na izvoz | 189 | 38 |
+  | ena stran v prehodu in storitvi audit, povprečje | 6,6 ms | 18,7 ms |
+  | branje vseh strani | 3,3 do 3,5 s | 1,2 do 1,4 s |
+
+  Od 18 ms na stran je bilo prej v gruči porabljenih manj kot 7 ms, ostalo je bila pot med regijama. audit zato zdaj na zahtevo
+  da do 500 vnosov ([audit #25](https://github.com/RSO-ekipa10/audit/pull/25)), funkcija pa jih toliko prosi
+  ([audit-export #9](https://github.com/RSO-ekipa10/audit-export/pull/9)). Kako se ista sprememba pozna pod obremenitvijo, je v
+  poglavju [16](16-serverless-funkcija.md#dokazi).
 - **Cilj za zahteve**, iste tri ure, prešteto v dnevniku dostopa prehoda: 17.126 odgovorov, med njimi nobeden `5xx`. Dlje kot
   sekundo je trajalo 6 zahtev (1,6 do 3,1 s), dobrih je torej 99,96 %. Vseh šest je šlo na prijavne obrazce
   Keycloaka. Zadnjo smo poiskali po času: prošnja za novo geslo, pri kateri Keycloak pošlje e-pošto, preden odgovori.
@@ -181,7 +197,7 @@ privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`
 
 ## Omejitve in naslednji koraki
 
-1. Obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež napak). Poraba pomnilnika ob prvem
+1. Obremenitev celotne aplikacije v AKS in iskanje naslednjega ozkega grla. Poraba pomnilnika ob prvem
    vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
 2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.
