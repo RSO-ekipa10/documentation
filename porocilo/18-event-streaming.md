@@ -46,6 +46,10 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
 - **Zaostanek potrošnikov.** Ob strežniku teče v istem podu izvoznik metrik NATS, ki za vsak tok in trajnega
   potrošnika pove, koliko sporočil še čaka, koliko jih ni potrjenih in koliko je bilo dostavljenih znova
   ([20](20-zbiranje-metrik.md)). Okvarjen izvoznik posrednika ne odklopi od storitev.
+- **Skaliranje po zaostanku.** Ko na storitev audit čaka več kot 50 dogodkov na pod, KEDA zažene drugi pod, pet minut po tem, ko
+  zaostanka ni več, pa ga ustavi. Zaostanek prebere na nadzornih vratih posrednika. Procesor kot merilo ne bi zadoščal: pod je
+  lahko miren, dogodki pa čakajo, na primer ob počasni bazi. Vsak dogodek se zapiše enkrat in veriga ostane cela, ne glede na to,
+  kateri pod ga dobi.
 - **Preizkus po namestitvi.** Argo CD po uskladitvi (PostSync) naredi začasen tok, vanj objavi sporočilo in ga prebere
   s trajnim potrošnikom. Če to spodleti, se vrne prejšnja različica ([6](06-cevovod-ci-cd.md)). Posrednik se izdaja
   prek repozitorija `deployments`.
@@ -72,6 +76,22 @@ na particijo.
 
 - Integracijski testi objave in branja na pravem NATS (redostava, okvara bralca, ponovno branje).
 - Meritev porabe pomnilnika in diska v README repozitorija broker.
+- **Skaliranje v AKS**, 26. 12. 2026. Program je tri minute delal deljene povezave in jih preklical, povprečno 57 dogodkov na sekundo. En
+  pod storitve audit brez omejitve dohaja 80 dogodkov na sekundo, zato smo mu za prikaz dovolili le 75 tisočink procesorja
+  ([deployments #12](https://github.com/RSO-ekipa10/deployments/pull/12)):
+
+  | Ura | Dogodek |
+  |---|---|
+  | 15.01.23 | dogodki začnejo prihajati |
+  | 15.02.45 | dnevnik zaostaja 16 s |
+  | 15.02.53 | KEDA prebere zaostanek, 868 dogodkov, in v isti sekundi zažene drugi pod |
+  | 15.03.04 | drugi pod bere |
+  | 15.03.41 | dnevnik zaostaja manj kot sekundo, dogodki še prihajajo |
+  | 15.04.23 | konec obremenitve |
+  | 15.08.22 | drugi pod se ustavi |
+
+  Do 15.02.53 KEDA še ni imela številk: v AKS tečeta dva njena operaterja, odgovarja pa samo vodilni, in njen strežnik metrik ga
+  je po vklopu našel šele po treh minutah.
 - Metrike zaostanka so prebrane iz lokalnega zagona z namenoma zaostalim potrošnikom; skripto preizkusa po
   namestitvi smo pognali v Dockerju.
 - V AKS posrednik teče od 25. 12. 2026 in je ob
@@ -80,5 +100,6 @@ na particijo.
 ## Omejitve in naslednji koraki
 
 - Metrik zaostanka v AKS še nihče ne zbira, ker observability tam še ni nameščen ([20](20-zbiranje-metrik.md)).
+- KEDA je vklopljena samo za prikaz: njeni podi rezervirajo petino procesorja enega vozlišča, za naš promet pa en pod zadošča.
 - En strežnik NATS: ob ponovnem zagonu so dogodki nekaj sekund nedostopni (počakajo v izhodnih tabelah). Gruča treh
   strežnikov bi to odpravila, a potrebuje tri vozlišča.
