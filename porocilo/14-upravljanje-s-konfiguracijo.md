@@ -150,6 +150,20 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 - AKS: workflow `cluster` je ob [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) iz
   organizacijskih skrivnosti naredil dvanajst objektov Secret v 31 sekundah; v dnevniku so samo njihova imena. Storitve so se
   z njimi in z javnimi naslovi iz cevovoda zagnale in prestale preizkus.
+- **Izklop funkcije v AKS**, 26. 12. 2026. Program je kot navaden uporabnik vsakih deset sekund začel nov polog.
+
+  | Dogodek | Čas |
+  |---|---|
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/10) s `deposits: off` združen | 11.55.54 |
+  | nov polog prvič dobi `503 deposits_paused` in `Retry-After: 300` | 11.56.47, po 53 s |
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/11), ki vrstico odstrani, združen | 12.05.31 |
+  | nov polog spet uspe | 12.06.18, po 47 s |
+
+  Vmes so izplačila delovala, ponovljena zahteva za polog, začet pred izklopom, pa je dobila isti odgovor kot prej. Pod storitve
+  payments se ni znova zagnal. Poskus je pokazal tudi napako: preverjanje v `deployments` je prvi pull request zavrnilo, ker je
+  njegov test predvideval, da ni izklopljeno še nič. Ob pravi napaki bi izklop odkrili kot neuporaben šele takrat.
+
+  ![Denarnica med izklopom pologov](slike/pologi-ustavljeni.png)
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
   nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
   ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.
