@@ -39,6 +39,19 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
 - **Branje: trajni potrošniki.** Vsak bralec ima za vsak tok svojega trajnega potrošnika (pull consumer), ki si zapomni,
   do kod je prebral. Sporočilo bralec potrdi šele, ko je njegova sprememba v bazi potrjena skupaj z id dogodka v
   vhodni tabeli, zato ponovljena dostava ne spremeni ničesar.
+  market-maker vhodne tabele nima (nima baze), spodaj.
+- **market-data.** Trajni potrošnik `market-data` na tokovih `TENANTS`, `MARKETS` in `TRADING` bere od najstarejšega
+  sporočila, ki ga tok še hrani. Neuspelo sporočilo dobi znova čez 5 sekund, ob dvajsetem neuspehu pa ga shrani v
+  `shared.parked_events` in potrdi, da ne zadržuje drugih. Parkirana sporočila pokaže in ponovi `npm run parked`
+  (`--retry`). Vrstni red med objavitelji ni pomemben: če dogodek trga pride pred `TenantCreated`, storitev shemo naredi
+  takrat.
+- **market-maker se odziva na dogodke.** Ob `MarketOpened` in ob vsakem `TradeExecuted` (nakup ali prodaja) znova
+  prebere knjigo trga in zamenja ponudbe; `MarketClosed` in `MarketResolved` samo zapiše v dnevnik. Potrdi po
+  obdelavi; po petem neuspehu zapiše napako in potrdi. Nov potrošnik dobi le nove dogodke, obstoječi pa preskoči
+  dogodke, zapisane več kot 60 sekund pred zagonom. Izgubljen dogodek popravi pregled vseh odprtih trgov ob zagonu
+  in nato vsakih 30 sekund.
+- **Prodaja je posel.** `TradeExecuted` z `kind: sale` opiše prodajo kot nakup druge strani, zato ga bralci berejo kot
+  vsak drug posel.
 - **Brez gesla, samo v gruči.** Posrednik je dosegljiv samo znotraj gruče; kdo se sme povezati, določa NetworkPolicy, ki
   jo v AKS uveljavlja Cilium.
   Na vrata 4222 smejo le storitve s seznama, na nadzorna vrata 8222 le imenski prostor `kube-system` (tam teče KEDA, ko je
@@ -75,6 +88,8 @@ na particijo.
 ## Dokazi
 
 - Integracijski testi objave in branja na pravem NATS (redostava, okvara bralca, ponovno branje).
+- market-data in market-maker: `tests/integration/nats.integration.test.ts` (med drugim parkiranje in dve repliki na
+  enem potrošniku v market-data).
 - Meritev porabe pomnilnika in diska v README repozitorija broker.
 - **Skaliranje v AKS**, 26. 12. 2026. Program je tri minute delal deljene povezave in jih preklical, povprečno 57 dogodkov na sekundo. En
   pod storitve audit brez omejitve dohaja 80 dogodkov na sekundo, zato smo mu za prikaz dovolili le 75 tisočink procesorja
@@ -99,7 +114,7 @@ na particijo.
 
 ## Omejitve in naslednji koraki
 
-- Metrik zaostanka v AKS še nihče ne zbira, ker observability tam še ni nameščen ([20](20-zbiranje-metrik.md)).
+- Prometheus v AKS teče od 26. 12. 2026, metrik zaostanka v njem pa še nismo pregledali ([20](20-zbiranje-metrik.md)).
 - KEDA je vklopljena samo za prikaz: njeni podi rezervirajo petino procesorja enega vozlišča, za naš promet pa en pod zadošča.
 - En strežnik NATS: ob ponovnem zagonu so dogodki nekaj sekund nedostopni (počakajo v izhodnih tabelah). Gruča treh
   strežnikov bi to odpravila, a potrebuje tri vozlišča.

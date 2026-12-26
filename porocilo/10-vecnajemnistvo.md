@@ -150,7 +150,9 @@ Za vsak nivo smo primerjali tri modele:
 ## Omejitve in naslednji koraki
 
 - Podov Traefika ne izbere nobena politika: do njih pride vsak pod v gruči ([20](20-zbiranje-metrik.md)).
+- Pri market-data in observability preizkus po namestitvi pokaže le, da politike prepustijo pot do njunih vrat in povezavo
+  market-data z bazo. Povezave market-data s posrednikom in zajema metrik iz storitev v AKS še nismo preverili.
 - Delež hkratnih zahtev na organizacijo imajo tenants, payments in audit; trading, markets in market-data ga še nimajo.
 - Obnova in odstranitev ene organizacije v gruči še nista bili izvedeni.
-- Nadzorne plošče Grafane že filtrirajo dnevnike in število zahtev po najemniku; s podatki dveh organizacij jih pokažemo,
-  ko bo observability v gruči ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).
+- Nadzorne plošče Grafane že filtrirajo dnevnike in število zahtev po najemniku; s podatki dveh organizacij iz AKS jih še
+  nismo pokazali ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).

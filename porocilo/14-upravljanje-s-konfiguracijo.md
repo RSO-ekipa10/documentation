@@ -23,7 +23,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
-| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED` in `ORDER_AMOUNT_MAX` (trading) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
+| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 | zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
 ## Kako deluje
@@ -41,6 +41,9 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   od naslednje zahteve, obstoječi trgi ostanejo, kot so bili ustvarjeni. Če bi spodnja meja financiranja presegla
   zgornjo, ostaneta obe prejšnji. Izbrisana vrstica vrne zagonsko vrednost, chart pa teh ključev v `env` ne sprejme,
   ker bi okolje prevladalo nad datoteko.
+- **Zgodovina cen v market-data.** Med delovanjem se spreminjajo `LOG_LEVEL`, `HISTORY_MAX_POINTS` (koliko razredov
+  sme zajeti ena zahteva, privzeto 1000, od 10 do 10 000) in `HISTORY_ENABLED` (`false` zgodovino začasno ustavi).
+  Prazna ali napačna vrednost obdrži veljavno, zato tipkarska napaka ustavitve ne razveljavi.
 - **Sprememba v gruči.** Ključ izvajanja se spremeni v repozitoriju
   [deployments](https://github.com/RSO-ekipa10/deployments), v datoteki `apps/values.yaml`, na primer:
 
@@ -78,9 +81,9 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   tako teče z vsakim izdajateljem žetonov.
 - **Meje vrednosti** so v kodi in v `values.schema.json` charta enake, zato napačno vrednost zavrne že `helm`.
 - **Javni naslovi iz cevovoda.** Vrednosti, ki so odvisne od javnega gostitelja (izdajatelj žetonov `AUTH_ISSUER` v
-  tenants, payments, audit, markets in trading, strani za vrnitev s plačila v payments, Keycloakova `KC_HOSTNAME` in
-  `CHANCE_WEB_URL`), so v `values-prod.yaml` namenoma prazne. Cevovod jih ob izdaji izpolni iz organizacijske spremenljivke `PUBLIC_HOST`
-  in zapiše v datoteko z različico: `ci-cd.yml` storitve jih našteje kot predloge
+  tenants, payments, audit, markets, trading in market-data, strani za vrnitev s plačila v payments, Keycloakova
+  `KC_HOSTNAME` in `CHANCE_WEB_URL`), so v `values-prod.yaml` namenoma prazne. Cevovod jih ob izdaji izpolni iz
+  organizacijske spremenljivke `PUBLIC_HOST` in zapiše v datoteko z različico: `ci-cd.yml` storitve jih našteje kot predloge
   (`env.AUTH_ISSUER=https://{host}/realms/chance`). Pull request z njimi preveri tudi produkcijske vrednosti charta,
   kjer spremenljivka ni vidna, pa z nadomestnim gostiteljem `public-host.invalid`. Različica brez njih se ne zažene,
   namesto da bi vsak žeton zavrnila z 401 ali izdajala žetone in preusmeritve za localhost. Prehod iz iste
@@ -91,6 +94,9 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   (ena na ključ, samo za branje), njegova ConfigMap pa navede le poti (`OAUTH2_PROXY_CLIENT_SECRET_FILE`,
   `OAUTH2_PROXY_COOKIE_SECRET_FILE`). Skrivnosti tako niso v okolju procesa, kjer bi jih pokazal `kubectl describe`
   in podedovali podprocesi. Brez Secreta pod čaka, namesto da bi se zagnal brez skrivnosti.
+- **Geslo Grafane iz datoteke.** Workflow `cluster` iz organizacijske skrivnosti `OBSERVABILITY_ENV` naredi Secret
+  `observability-env`. Grafana ime in geslo skrbnika bere iz priklopljenih datotek (`$__file{...}`), zato gesla ni v
+  nobeni datoteki z vrednostmi in ne v okolju procesa.
 - **Ena nastavitev za tok in izhodno tabelo.** `STREAM_MAX_AGE_DAYS` (privzeto 30 dni) je hkrati starost, do katere
   tok obdrži sporočilo, in čas, ko izhodna tabela obdrži objavljeno vrstico. Storitev tok nastavi ob povezavi, zato
   spremenjeno vrednost prevzame tudi obstoječi tok. Vse storitve, ki objavljajo, imajo isto vrednost, zato storitev,
@@ -120,7 +126,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   `cluster` vsako vrednost zamaskira v svojem dnevniku. Kubernetes Secret je le kodiran, ne šifriran; varnejša
   nadgradnja je Azure Key Vault prek identitete delovne obremenitve.
 - **Keycloak skrivnosti obdrži v okolju** (`envFrom`), čeprav naj storitve Secret berejo kot datoteke (oauth2-proxy in
-  PostgreSQL jih že, storitve preidejo na datoteke s svojimi naslednjimi spremembami). Njegove možnosti
+  PostgreSQL jih že, prav tako Grafana geslo skrbnika, storitve preidejo na datoteke s svojimi naslednjimi spremembami).
+  Njegove možnosti
   (`KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`) nimajo oblike `*_FILE`, uvoz realma pa označbe `${...}` napolni
   samo iz okolja. Vstopni skript, ki bi datoteke prebral in izvozil, bi vrednosti vrnil v okolje strežnika in ne bi
   pridobil ničesar. Keycloakov trezor datotek bi lahko hranil geslo pošte in skrivnost Googla, ne pa možnosti in
@@ -141,7 +148,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [identity](https://github.com/RSO-ekipa10/identity#configuration),
   [trading](https://github.com/RSO-ekipa10/trading#configuration),
   [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration),
-  [markets](https://github.com/RSO-ekipa10/markets#configuration).
+  [markets](https://github.com/RSO-ekipa10/markets#configuration),
+  [market-data](https://github.com/RSO-ekipa10/market-data#configuration).
 - Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro).
 - Lokalni Kubernetes z Argo CD: `runtime.logLevel` in `runtime.forcePayoutFailure` storitve payments sta bila
   spremenjena prek `apps/values.yaml`. ConfigMap je dobila novi vrednosti, storitev ju je prevzela med delovanjem

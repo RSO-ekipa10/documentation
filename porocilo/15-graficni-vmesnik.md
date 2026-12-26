@@ -146,5 +146,6 @@ Portfelj trgovca z odprtima položajema na obeh straneh trga:
 
 ## Omejitve in naslednji koraki
 
-- Prodaja delnic: trading jo podpira, stran trga je še ne ponuja.
-- Cene in grafikon na strani trga (iz market-data); pas na strani trga zdaj kaže začetni ceni.
+- Prodaja delnic: trading jo podpira ([12](12-event-sourcing-in-cqrs.md)), stran trga je še ne ponuja.
+- Trenutne cene na seznamu trgov ter cena in grafikon na strani trga (iz market-data). Seznam zdaj pride iz markets, brez
+  cen, pas na strani trga pa kaže začetni ceni.
