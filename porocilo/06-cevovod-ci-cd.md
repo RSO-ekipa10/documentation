@@ -68,14 +68,14 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Namestitev.** Argo CD vsako minuto pogleda v Git, izriše chart, ga uveljavi in počaka, da so novi podi pripravljeni.
   Stari podi strežejo, dokler novi niso pripravljeni. Nato požene preizkus iz charta (`smoke-test`), ki storitev pokliče
   prek njenega Service. Ročno spremembo v gruči razveljavi, zato velja samo to, kar piše v Gitu.
-- **Posodobitev po korakih (canary).** web, tenants in audit dobijo novo različico v dveh korakih. Najprej se zažene en sam
-  pod nove različice v svojem Deploymentu `<storitev>-canary`. Service mu pošilja delež pravih zahtev: polovico ob enem
-  starem podu, tretjino ob dveh. Drugi vsebnik v tem podu ves čas ponavlja preizkus, pri API-jih pa šteje tudi odgovore
-  `5xx`. Kubernetes pošilja zahteve samo podu, ki je v celoti pripravljen: različica, ki preizkusa ne prestane, zato
-  uporabnika sploh ne dobi, tista, ki se pokvari pozneje, pa jih izgubi v nekaj sekundah. Po minuti brez napake dobi novo
-  različico še Deployment storitve in poskusni pod izgine. Za to zadoščajo Kubernetes, Argo CD in chart
-  ([opis](https://github.com/RSO-ekipa10/deployments#an-update-begins-with-a-canary)). Po starem se posodabljajo storitve, ki
-  namenoma tečejo kot en pod (na primer identity in market-maker).
+- **Posodobitev po korakih (canary).** web, tenants in audit dobijo novo različico v dveh korakih. Najprej se zažene en
+  sam pod nove različice v svojem Deploymentu `<storitev>-canary`. Service mu pošilja delež pravih zahtev: polovico ob
+  enem starem podu, tretjino ob dveh. Drugi vsebnik v tem podu ves čas ponavlja preizkus, pri API-jih pa šteje tudi
+  odgovore `5xx`. Kubernetes pošilja zahteve samo podu, ki je v celoti pripravljen: različica, ki preizkusa ne prestane,
+  zato uporabnika sploh ne dobi, tista, ki se pokvari pozneje, pa jih izgubi v nekaj sekundah. Po minuti brez napake
+  dobi novo različico še Deployment storitve in poskusni pod izgine. Za to zadoščajo Kubernetes, Argo CD in chart
+  ([opis](https://github.com/RSO-ekipa10/deployments#an-update-begins-with-a-canary)). Po starem se posodabljajo druge
+  storitve: markets in trading zamenjata pod za podom, medtem ko drugi streže, market-maker pa namenoma teče kot en pod.
 - **Neuspela različica.** En poskus traja največ sedem minut. Če se različica do takrat ne postavi ali preizkus
   spodleti, `rollout` izpiše razlog, zapiše zadnjo različico, ki je delovala, in se konča rdeče. Novejše izdaje ne
   povozi, različice, ki je nekoč že delovala, pa ne umakne, ker je vzrok takrat drugje. Nedosegljiva gruča ne šteje
@@ -131,9 +131,10 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Zaupanje.** S ključem aplikacije GitHub lahko cevovod vsake storitve spremeni katerokoli datoteko v `deployments`.
   Kdor sme združevati v repozitorij storitve, zato posredno odloča o gruči. V ekipi dveh je to sprejemljivo.
 - **Skupni workflow namesto kopije v vsakem repozitoriju.** Sprememba cevovoda se naredi enkrat in velja za vse
-  storitve. Workflow ima oznake različic. Osem repozitorijev kliče natanko določen commit zadnjih dveh (`v1.9.0`, `v1.9.1`), novo
-  različico jim predlaga Dependabot; ostali ga kličejo z `@main`. Cena: storitev, ki potrebuje nekaj posebnega, mora to dodati kot vhod
-  workflowa ali kot svoje dodatno opravilo.
+  storitve. Workflow ima oznake različic. Dvanajst od štirinajstih repozitorijev kliče natanko določen commit ene od
+  zadnjih treh različic (`v1.9.0`, `v1.9.1`, `v1.9.2`), zato sprememba skupnega cevovoda pride vanje s pull requestom,
+  ki ga predlaga Dependabot; broker in observability ga kličeta z `@main`. Cena: storitev, ki potrebuje nekaj posebnega,
+  mora to dodati kot vhod workflowa ali kot svoje dodatno opravilo.
 - **Izdaja ob vsakem pushu v `main` (continuous deployment)** namesto ročne: sprememb je veliko in so majhne; vsaka
   gre skozi teste in preizkus po namestitvi, neuspeh pa se samodejno povrne.
 - **Docker Hub** je bil določen v prijavi projekta; javne slike lahko gruča potegne brez poverilnic. Cena: omejitev

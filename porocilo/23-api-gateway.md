@@ -130,9 +130,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 
 ## Omejitve in naslednji koraki
 
-- V AKS še nista preizkušena zavrnitev povezave do oauth2-proxy, ki je NetworkPolicy ne dovoli, in zajem metrik prehoda.
+- V AKS še ni preizkušena zavrnitev povezave do oauth2-proxy, ki je NetworkPolicy ne dovoli.
 - Naslov odgovarja samo, ko je gruča vklopljena ([8](08-namestitev-v-oblak.md)).
-- Odgovorov `/v1/market-data` z veljavnim žetonom v AKS še nismo pregledali.
 - Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
 - Repliki prehoda sta lahko na istem vozlišču: varujeta pred izpadom poda in med posodobitvijo, pred izpadom vozlišča pa ne

@@ -29,8 +29,9 @@ payment-provider, web, prehod) baze nimajo.
   namestitvi požene opravilo (Job), ki ustvari manjkajoče vloge in baze, vlogam znova nastavi gesla iz Secreta in
   omejitve povezav ter vsem drugim odvzame pravice. Opravilo nikoli ničesar ne zbriše.
 - **Omejitve povezav.** Vsaka vloga sme imeti največ 10 povezav (Keycloak 20) od skupnih 100. Storitev drži največ 5
-  povezav na pod, zato se med posodobitvijo zvrstita dva poda. Ena storitev, ki pušča povezave, ne more zasesti
-  celotnega strežnika (pregrada, angl. bulkhead).
+  povezav na pod, zato gresta v omejitev dva poda: dve repliki markets ali stari in novi pod med posodobitvijo. trading
+  ima v produkciji prav tako dve repliki, a po 4 povezave, da dve ostaneta za ročne ukaze. Ena storitev, ki pušča
+  povezave, ne more zasesti celotnega strežnika (pregrada, angl. bulkhead).
 - **Sheme v bazi.** Vsaka baza ima shemo `shared` za podatke, ki niso od enega najemnika (seznam najemnikov, izhodna
   in vhodna tabela dogodkov), in eno shemo za vsakega najemnika (`tenant_<id>`) z enakimi tabelami
   ([10. Večnajemništvo](10-vecnajemnistvo.md)).

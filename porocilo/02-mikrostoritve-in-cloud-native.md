@@ -58,10 +58,12 @@ Pravilo ESLint ustavi gradnjo, če notranja plast uvozi zunanjo. Primeri uporabe
 pomnilniku, adapterji pa posebej z integracijskimi testi na pravem PostgreSQL in NATS.
 
 **Cloud-native lastnosti.**
-- Konfiguracija iz okolja, preverjena ob zagonu ([14. Upravljanje s konfiguracijo](14-upravljanje-s-konfiguracijo.md)).
+- Konfiguracija iz okolja, skrivnosti iz priklopljenih datotek, oboje preverjeno ob zagonu
+  ([14. Upravljanje s konfiguracijo](14-upravljanje-s-konfiguracijo.md)).
 - Dnevniki kot JSON na standardni izhod, nič v datoteke ([19. Beleženje](19-centralizirano-belezenje.md)).
-- Brez stanja v procesu: stanje je v bazi ali v posredniku, zato lahko teče več replik. Tudi delo v ozadju je na to
-  pripravljeno: trge ob času zaprtja zapira vsaka replika markets in baza poskrbi, da nobenega ne zapreta dve
+- Brez stanja v procesu: stanje je v bazi ali v posredniku, zato lahko teče več replik: markets in trading imata v
+  produkciji po dve, market-data dobi drugo ob obremenitvi. Tudi delo v ozadju je na to pripravljeno: trge ob času
+  zaprtja zapira vsaka replika markets in baza poskrbi, da nobenega ne zapreta dve
   ([13](13-izolacija-in-toleranca-napak.md)).
 - Hiter zagon in urejena zaustavitev: ob signalu SIGTERM storitev neha sprejemati zahteve, dokonča tekoče in zapre
   povezave v določenem vrstnem redu.
@@ -93,6 +95,4 @@ pomnilniku, adapterji pa posebej z integracijskimi testi na pravem PostgreSQL in
 
 ## Omejitve in naslednji koraki
 
-- Podatkov, ki jih market-data v AKS zbere iz resničnih poslov, še nismo pregledali. Spletni vmesnik je še ne kliče
-  ([17. GraphQL in gRPC](17-graphql-in-grpc.md)).
 - Gruča ne teče ves čas ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).

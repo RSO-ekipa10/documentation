@@ -90,9 +90,10 @@ približno dvanajstih dneh; 40 ur uporabe na mesec stane okoli 14 USD.
 - **Izklop je samodejen, vklop ročen.** Pozabljena gruča bi tekla vso noč in porabila kredit; pozabljen vklop ne stane
   nič.
 - **Zmanjkalo je rezerviranega procesorja, ne pomnilnika.** Vsak zabojnik ima zahtevo za CPU in pomnilnik ter omejitev
-  pomnilnika, zato Kubernetes ve, koliko podov gre na vozlišče. Ob prvi namestitvi so zahteve na enem vozlišču zasedle 99 %
-  procesorja in 58 % pomnilnika. Načrtovali smo eno vozlišče, drugo pa samo za konice. Zahteva je rezervacija, ne poraba:
-  če bo meritev pokazala, da storitve potrebujejo manj, jih bomo znižali in prihranili drugo vozlišče.
+  pomnilnika, zato Kubernetes ve, koliko podov gre na vozlišče. Ob prvi namestitvi so zahteve na enem vozlišču zasedle
+  99 % procesorja in 58 % pomnilnika. Načrtovali smo eno vozlišče, drugo pa samo za konice. Zahteva je rezervacija, ne
+  poraba: tenants, payments, audit in trading so v AKS porabili vsak manj kot 10 tisočink jedra, zato mikrostoritve zdaj
+  rezervirajo po 25. Koliko vozlišč to prihrani, še nismo izmerili.
 - **Lahke komponente.** Velikost vozlišč omejuje študentski kredit, zato en strežnik PostgreSQL namesto sedmih, NATS
   namesto Kafke in Loki namesto Elasticsearch.
 - **Baza ostane v gruči.** Upravljan PostgreSQL bi tekel ves čas in bi po ceniku stal okoli 19 USD na mesec, za bazo,
@@ -211,8 +212,9 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 
 ## Omejitve in naslednji koraki
 
-1. **V AKS še ni preizkušeno:** opozorila po e-pošti in skaliranje market-data. Izmeriti je treba tudi, koliko procesorja in
-   pomnilnika dodata market-data in observability.
+1. **V AKS še ni preizkušeno:** opozorila po e-pošti, skaliranje market-data, izpad enega od dveh podov markets ali
+   trading ter nove strani spletnega vmesnika (prodaja, cene, pregled trgov, deljenje). Izmeriti je treba tudi, koliko
+   procesorja in pomnilnika dodata market-data in observability.
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
-3. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.
+3. Po znižanju rezervacij znova prešteti vozlišča, izmeriti tudi strošek ustavljene gruče s podatki.

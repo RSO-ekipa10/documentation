@@ -11,8 +11,8 @@ Implementirajte koncepte za upravljanje konfiguracije.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Vsi parametri z namenom in privzeto vrednostjo | ✓ | razdelek "Configuration" v README vsake storitve |
-| Konfiguracija ločena od kode, spremenljiva brez prevajanja in ponovne namestitve | ✓ | okoljske spremenljivke iz ConfigMap in Secret; ključi izvajanja v nadzorovani datoteki |
-| Več virov konfiguracije | ✓ | privzete vrednosti v kodi → datoteka izvajanja → okoljske spremenljivke |
+| Konfiguracija ločena od kode, spremenljiva brez prevajanja in ponovne namestitve | ✓ | okoljske spremenljivke iz ConfigMap, skrivnosti v datotekah iz Secreta; ključi izvajanja v nadzorovani datoteki |
+| Več virov konfiguracije | ✓ | privzete vrednosti v kodi → datoteka izvajanja → okoljske spremenljivke; za skrivnosti datoteke iz Secreta |
 
 ## Kaj smo naredili
 
@@ -22,7 +22,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 | Skupina | Primeri | Vir v gruči | Sprememba |
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
-| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
+| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
 | ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 | zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
@@ -74,6 +74,11 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   `KLJUČ=vrednost`) zapiše v Secret `payments-env`. Skrivnosti vidi samo repozitorij `deployments`, ne repozitoriji
   storitev. Ko se katera spremeni, isti workflow z izbiro `secrets` zapiše nove vrednosti, znova zažene samo storitve,
   pri katerih so drugačne, in počaka, da spet odgovarjajo. Primerja zgoščene vrednosti; nobene vrednosti ne izpiše.
+- **Skrivnosti storitev kot datoteke.** Vseh sedem mikrostoritev in payment-provider Secret priklopi kot mapo
+  `/run/secrets/app`, ena datoteka na ključ, samo za branje uporabniku storitve. Pot pove `SECRETS_DIR`, ki jo nastavi
+  chart. Skrivnosti tako niso v okolju procesa, kjer bi jih podedoval vsak podproces. Storitev jih prebere enkrat ob
+  zagonu z istim modulom (`src/secret-files.ts`); vrednost iz datoteke prevlada nad okoljem, na razvojnem računalniku pa
+  zadošča okolje. Brez Secreta se ne zažene in pove, katera nastavitev manjka.
 - **Vrednosti, prebrane samo enkrat.** Keycloak skrivnosti odjemalcev, pošto, odjemalca Google in gesla skrbnikov
   prebere ob prvem uvozu realma, PostgreSQL geslo glavnega uporabnika pa ob prvem zagonu na praznem disku. Pozneje jih
   je treba najprej zamenjati v njiju; workflow na to opozori, ko se katera od njih spremeni.
@@ -125,13 +130,11 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 - **Skrivnosti ločeno.** Skrivnosti niso v vrednostih charta (javni repozitorij) in ne v stanju Terraforma; workflow
   `cluster` vsako vrednost zamaskira v svojem dnevniku. Kubernetes Secret je le kodiran, ne šifriran; varnejša
   nadgradnja je Azure Key Vault prek identitete delovne obremenitve.
-- **Keycloak skrivnosti obdrži v okolju** (`envFrom`), čeprav naj storitve Secret berejo kot datoteke (oauth2-proxy in
-  PostgreSQL jih že, prav tako Grafana geslo skrbnika, storitve preidejo na datoteke s svojimi naslednjimi spremembami).
-  Njegove možnosti
-  (`KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`) nimajo oblike `*_FILE`, uvoz realma pa označbe `${...}` napolni
-  samo iz okolja. Vstopni skript, ki bi datoteke prebral in izvozil, bi vrednosti vrnil v okolje strežnika in ne bi
-  pridobil ničesar. Keycloakov trezor datotek bi lahko hranil geslo pošte in skrivnost Googla, ne pa možnosti in
-  označb uvoza, zato bi skrivnosti razdelil na dva načina.
+- **Keycloak skrivnosti obdrži v okolju** (`envFrom`), čeprav vse mikrostoritve, oauth2-proxy, PostgreSQL in Grafana
+  svoje skrivnosti berejo iz datotek. Njegove možnosti (`KC_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`) nimajo oblike
+  `*_FILE`, uvoz realma pa označbe `${...}` napolni samo iz okolja. Vstopni skript, ki bi datoteke prebral in izvozil,
+  bi vrednosti vrnil v okolje strežnika in ne bi pridobil ničesar. Keycloakov trezor datotek bi lahko hranil geslo pošte
+  in skrivnost Googla, ne pa možnosti in označb uvoza, zato bi skrivnosti razdelil na dva načina.
 - **Javni naslov kot spremenljivka organizacije** namesto zapisa v `values-prod.yaml`: naslov se zamenja na enem
   mestu za vse storitve, pull request pa vseeno preveri izrisane vrednosti. Cena: produkcijske vrednosti v repozitoriju
   storitve niso popolne; popolne so šele z datoteko z različico v `deployments`, nov naslov pa pride v gručo z naslednjo
@@ -150,7 +153,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [market-maker](https://github.com/RSO-ekipa10/market-maker#configuration),
   [markets](https://github.com/RSO-ekipa10/markets#configuration),
   [market-data](https://github.com/RSO-ekipa10/market-data#configuration).
-- Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro).
+- Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro); branje skrivnosti iz datotek preveri
+  `tests/secret-files.test.ts`, na primer v markets, trading in market-data.
 - Lokalni Kubernetes z Argo CD: `runtime.logLevel` in `runtime.forcePayoutFailure` storitve payments sta bila
   spremenjena prek `apps/values.yaml`. ConfigMap je dobila novi vrednosti, storitev ju je prevzela med delovanjem
   (zapis `The runtime configuration changed` v dnevniku), pod je ostal isti, brez ponovnega zagona. Sprememba skrivnosti

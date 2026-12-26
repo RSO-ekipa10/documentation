@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 5 | ◐ storitve imajo oboje, spletna stran GraphQL še ne uporablja |
+| ne | 5 | ✓ narejeno; strani, ki uporablja GraphQL, v AKS še nismo preizkusili |
 
 ## Zahteva
 
@@ -12,7 +12,7 @@ Uporabite GraphQL in gRPC za komunikacijo med storitvami.
 |---|---|---|
 | GraphQL za poizvedovanje po podatkih v eni mikrostoritvi | ✓ | [market-data](https://github.com/RSO-ekipa10/market-data), `POST /v1/market-data/graphql` |
 | gRPC za komunikacijo med dvema storitvama | ✓ | [payments](https://github.com/RSO-ekipa10/payments) → [trading](https://github.com/RSO-ekipa10/trading), bremenitev ob dvigu |
-| Prikaz obeh v aplikaciji | ◐ | dvig v denarnici (gRPC); stran trga (GraphQL) še ne |
+| Prikaz obeh v aplikaciji | ✓ | dvig v denarnici (gRPC), pregled trgov na strani `/market-data` (GraphQL) |
 
 ## Kaj smo naredili
 
@@ -20,7 +20,7 @@ Ko uporabnik dvigne denar, mora payments pred izplačilom vzeti kredite pri trad
 `chance.trading.v1.Debits/DebitCredits` na vratih 8082, znotraj gruče prek HTTP/2 brez TLS.
 
 market-data na svoje tri poizvedbe (seznam trgov, en trg, zgodovina cen) odgovarja prek REST in prek GraphQL. Spletni
-vmesnik je še ne kliče.
+vmesnik prek GraphQL bere pregled trgov, drugod pa REST.
 
 ## Kako deluje
 
@@ -58,6 +58,11 @@ vmesnik je še ne kliče.
 - **Samo branje.** market-data je bralni model ([12](12-event-sourcing-in-cqrs.md)), zato mutacij ni.
 - **Brez poizvedbe za vsak trg.** Trg ima tudi polje `history`. Zgodovine cen za celo stran trgov prebere ena poizvedba v
   bazi, če imajo iste argumente.
+- **Pregled trgov v aplikaciji.** Stran `/market-data` za vsakih deset trgov pošlje dve stalni poizvedbi: najprej trge s
+  ceno, nato zgodovine vseh desetih, vsako pod svojim vzdevkom (`h0` do `h9`). Iz njih nariše potek in izračuna
+  spremembo cene v 24 urah ali 7 dneh. Zgodovina, ki spodleti, pusti trg s ceno na seznamu, stran pa pove razlog in
+  znova prebere samo manjkajoče. Knjižnice za GraphQL v aplikaciji ni: poizvedbi sta zapisani v
+  `src/api/market-data-graphql.ts`.
 - **Omejitve.** Poizvedbo storitev zavrne, še preden jo izvede, če je:
   - globlja od 5 ravni (`GRAPHQL_MAX_DEPTH`),
   - dražja od 5000 točk (`GRAPHQL_MAX_COMPLEXITY`): vsako polje stane 1, poizvedba korena in zgodovina trga še 20,
@@ -76,9 +81,10 @@ vmesnik je še ne kliče.
   preživi prvih tednov. Cena: dve pogodbi za isto operacijo, ki ju je treba ohranjati usklajeni.
 - **Privzete nastavitve gRPC niso dovolj.** Po daljšem izpadu bi knjižnica pred novo povezavo čakala do dve minuti. Zato po
   klicu brez povezave naslednji takoj vzpostavi novo.
-- **GraphQL v eni storitvi.** Stran trga potrebuje naenkrat podatke trga, zadnjo ceno, obseg in zgodovino; z eno poizvedbo
-  izbere natanko ta polja namesto več klicev REST. Združevanja več storitev (federacijski prehod) ne potrebujemo. Cena:
-  predpomnjenje na ravni HTTP je težje kot pri REST, ena zahteva pa lahko zahteva veliko več dela, zato so potrebne omejitve.
+- **GraphQL v eni storitvi.** Pregled potrebuje deset trgov in deset zgodovin cen; z dvema poizvedbama izbere natanko ta
+  polja, prek REST bi potreboval enajst klicev. Strani, ki bere en sam trg, REST zadošča. Združevanja več storitev
+  (federacijski prehod) ne potrebujemo. Cena: predpomnjenje na ravni HTTP je težje kot pri REST, ena zahteva pa lahko
+  zahteva veliko več dela, zato so potrebne omejitve.
 
 ## Dokazi
 
@@ -94,6 +100,10 @@ vmesnik je še ne kliče.
 
 - AKS, 26. 12. 2026: dvig je bil del prehoda celotne aplikacije v brskalniku ([8](08-namestitev-v-oblak.md#dokazi)). Chart
   storitve payments za bremenitev privzeto uporablja gRPC.
+- market-data v AKS, 26. 12. 2026: cena in zgodovina sta bili prek REST in GraphQL enaki
+  ([8](08-namestitev-v-oblak.md#dokazi)).
+- web: `tests/market-data-graphql.test.ts` in `tests/market-data-page.test.tsx` poizvedbi izvedeta nad kopijo sheme, z
+  istimi omejitvami kot storitev.
 - payments: `tests/adapters/trading-grpc-client.test.ts` in `tests/adapters/trading-grpc-connection.test.ts`.
 - trading: `tests/web/grpc-debits.test.ts` (pravi odjemalec in strežnik prek HTTP/2), `tests/web/grpc-health.test.ts` in
   `tests/contracts/grpc-contract.test.ts`.
@@ -102,6 +112,5 @@ vmesnik je še ne kliče.
 ## Omejitve in naslednji koraki
 
 - Porazdelitve bremenitev med več podi v AKS še nismo preizkusili.
-- market-data v AKS teče od 26. 12. 2026, odgovorov REST in GraphQL s podatki resničnih poslov pa tam še nismo pregledali.
+- Strani s pregledom trgov v AKS še nismo preizkusili z brskalnikom.
 - Na novo dodan pod dobi prvo bremenitev šele, ko se konča ena od obstoječih povezav (izmerjeno 4 min 22 s).
-- Poizvedbo GraphQL uporabiti na strani trga: zadnja cena, obseg in zgodovina cen za grafikon.
