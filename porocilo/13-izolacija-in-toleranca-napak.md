@@ -178,10 +178,17 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 ## Dokazi
 
-- **Prikaz kompenzacije.** Ključ izvajanja `forcePayoutFailure` (spremeni se brez ponovnega zagona,
-  [14](14-upravljanje-s-konfiguracijo.md)) naredi, da payments zavrne nova izplačila. Dvig gre skozi `debited` →
-  `failed` → `refunded`, krediti se vrnejo. Na dogodek `WithdrawalFailed` v dnevnikih je nastavljeno opozorilo
-  ([19](19-centralizirano-belezenje.md)).
+- **Prikaz kompenzacije v AKS**, 26. 12. 2026. Ključ izvajanja `FORCE_PAYOUT_FAILURE` (spremeni se brez ponovnega zagona,
+  [14](14-upravljanje-s-konfiguracijo.md#dokazi)) naredi, da payments zavrne nova izplačila. Trgovec je 21 minut približno
+  štirikrat na minuto dvignil en kredit. Na koncu je bilo njegovo stanje do kredita točno:
+
+  | Izplačila | Pot dviga | Dvigov | Stanje po dvigu |
+  |---|---|---|---|
+  | delujejo | `debited` → `paid_out` (prvi v 3,4 s) | 10 | en kredit manj |
+  | zavrnjena | `debited` → `failed` → `refunded` (prvi v 1,7 s) | 66 | enako kot prej |
+
+  Denarnica ob tem napiše, da izplačilo ni uspelo in da so krediti spet na računu. Opozorilo na dogodek `WithdrawalFailed` se
+  je sprožilo 9 sekund po prvem zavrnjenem izplačilu ([19](19-centralizirano-belezenje.md#dokazi)).
 - **Poskus z izpadi.** Prejšnja in nova različica storitve tenants sta na enem računalniku hkrati dobivali iste zahteve,
   medtem ko smo jima jemali odvisnosti:
 
