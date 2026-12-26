@@ -38,7 +38,7 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ◐ spletna stran GraphQL še ne uporablja |
 | 18 | [Event streaming](porocilo/18-event-streaming.md) | ne | 6 | ✓ |
 | 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ✓ |
-| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ v AKS teče, zbrane metrike še niso pregledane, optimizacije še ni |
+| 20 | [Zbiranje metrik](porocilo/20-zbiranje-metrik.md) | ne | 6 | ◐ optimizacije še ni |
 | 21 | [Vmesna predstavitev](porocilo/21-vmesna-predstavitev.md) | dodatno | 10 | ✓ predstavljeno |
 | 22 | [Terraform](porocilo/22-terraform.md) | dodatno | 3 | ✓ |
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
