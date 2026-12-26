@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ sklad je preizkušen lokalno, v AKS teče od 26. 12. 2026; tam zbrani dnevniki še niso pregledani |
+| ne | 6 | ✓ v AKS teče od 26. 12. 2026, zbrani dnevniki in sledi so pregledani |
 
 ## Zahteva
 
@@ -11,7 +11,7 @@ Implementirajte centraliziran sistem za beleženje in analizo dnevnikov.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Orodje za zbiranje (ELK, Fluentd ali podobno) | ✓ | Fluent Bit → Loki → Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
-| Dnevniki vseh storitev na enem mestu | ◐ | Fluent Bit bere dnevnike podov v `prod`, `gateway` in `monitoring`; observability v AKS teče, zbranih dnevnikov tam še nismo pregledali |
+| Dnevniki vseh storitev na enem mestu | ✓ | Fluent Bit bere dnevnike podov v `prod`, `gateway` in `monitoring`; v AKS so v Lokiju vrstice vseh naših storitev ([dokazi](#dokazi)) |
 | Opozorila glede na vzorce v dnevnikih | ✓ | pravilo "WithdrawalFailed in the logs" |
 
 ## Kaj smo naredili
@@ -44,9 +44,9 @@ storitev ne pozna Lokija ali Fluent Bit.
   objavo dogodka. Id sledi potuje v glavi `traceparent`, pri dogodku kot glava sporočila, zato je zapis v revizijsko sled del
   sledi zahteve, ki je dogodek povzročila. Vsaka vrstica dnevnika zahteve ima `trace_id`.
 - **Kam gredo sledi.** Hrani jih Tempo v observability, tri dni kot dnevnike; sprejema OTLP prek HTTP. V Grafani vodi
-  povezava od vrstice dnevnika do sledi in nazaj. Naslov je nastavitev charta `tracing.endpoint`, za zdaj
-  prazna, zato storitve sledi še nikamor ne pošiljajo. Počasna shramba zahteve ne zadrži: čaka največ 2048 izmerjenih
-  korakov, ostali se zavržejo.
+  povezava od vrstice dnevnika do sledi in nazaj. Naslov je nastavitev charta `tracing.endpoint`; za AKS je zapisana v
+  repozitoriju [deployments](https://github.com/RSO-ekipa10/deployments), drugod je prazna in storitve sledi ne pošiljajo.
+  Počasna shramba zahteve ne zadrži: čaka največ 2048 izmerjenih korakov, ostali se zavržejo.
 - **Kaj v sledeh ni.** Sled nima vrednosti iz stavkov SQL, naslovov URL, glav in id-jev uporabnikov.
 - **Ko Loki ne odgovarja,** Fluent Bit neposlane dnevnike shrani na disk vozlišča (do 100 MB) in jih pošlje pozneje.
 - **Opozorilo.** Grafana vsako minuto izvede poizvedbo
@@ -84,6 +84,25 @@ storitev ne pozna Lokija ali Fluent Bit.
   `tests/tracing.test.ts` v payment-provider in audit.
 - Preizkus charta po namestitvi preveri, da Grafana, Prometheus, Loki in Tempo odgovarjajo. V AKS je uspel 26. 12. 2026.
   Zbiranja dnevnikov s Fluent Bit ne preverja.
+- **Zbrani dnevniki v AKS**, 26. 12. 2026, ena ura med 18.12 in 19.12, promet so bili naši preizkusi. V Lokiju so vrstice 16
+  aplikacij: prehoda (Traefik 7570, oauth2-proxy 3830), vseh naših storitev (na primer trading 4382, audit 1867, tenants 802,
+  markets 388), spletnega vmesnika, Keycloaka, PostgreSQL, NATS in samega nadzora.
+- **En polog v dnevnikih in sledi**, AKS, 26. 12. 2026 ob 19.10.42. Uporabnik je v brskalniku položil kredite. Iskanje po
+  `trace_id` najde 11 vrstic treh storitev, iskanje po id zahteve pa tudi vrstici storitve trading, ki sledi še nima. Sled v
+  Tempu pokaže, kje je šel čas:
+
+  | Od začetka | Trajanje | Storitev | Korak |
+  |---|---|---|---|
+  | 0 ms | 111 ms | payments | `POST /v1/deposits` |
+  | 8 ms | 13 ms | payments | ključi za preverjanje žetona pri Keycloaku |
+  | 36 ms | 9 ms | payments | transakcija, ki shrani polog |
+  | 57 ms | 33 ms | payments | klic ponudnika, od tega 14 ms v payment-provider |
+  | 96 ms | 13 ms | payments | transakcija, ki shrani naslov strani za plačilo |
+  | 273 ms | 52 ms | payment-provider | webhook `checkout.session.completed` |
+  | 292 ms | 19 ms | payments | `POST /v1/webhooks/payment-provider` |
+
+  Na koncu iste sledi audit dogodek `DepositSucceeded` zapiše v revizijsko sled. Enako se v eni sledi vidi sprememba
+  vloge člana: `PUT` v tenants traja 13 ms, objava dogodka čaka v izhodni tabeli do 262. milisekunde, zapis v audit traja 14 ms.
 - payments: dogodek, ki konča polog, ima id zahteve, ki je polog ustvarila, ne webhooka (`tests/web/webhook-api.test.ts`);
   id ostane isti od zahteve prek bremenitve do dogodka, ki konča dvig (`tests/usecases/provider-events.test.ts`), tudi
   ko polog konča ozadno opravilo (`tests/usecases/jobs.test.ts`); migracija doda stolpec obstoječim shemam
@@ -91,10 +110,11 @@ storitev ne pozna Lokija ali Fluent Bit.
 
 ## Omejitve in naslednji koraki
 
-- Pregledati dnevnike, zbrane v AKS, in posneti nadzorno ploščo z dnevniki prave obremenitve. Do takrat dnevnike v gruči
-  beremo z ukazom `kubectl logs`.
+- Posneti nadzorno ploščo z dnevniki prave obremenitve.
+- **Lažno opozorilo.** Opozorilo `WithdrawalFailed` se je v AKS 26. 12. 2026 sprožilo, čeprav ni spodletelo nobeno izplačilo.
+  trading ob zagonu v dnevnik zapiše imena dogodkov, ki jih bere, med njimi tudi to, pravilo pa išče besedo v
+  dnevnikih vseh storitev. Omejiti ga je treba na vrstice storitve payments.
 - markets, trading, market-data in market-maker sledi še nimajo, zato se sled pri njih prekine. Prehod jih zna pošiljati, a
   so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
-- Storitvam s sledmi je treba nastaviti naslov Tempa; do takrat je Tempo v gruči prazen.
 - Poraba pomnilnika in diska pri Tempu je ocena; v gruči je še nismo izmerili.
 - Grafana nima nastavljenega strežnika SMTP: opozorilo je vidno kot *Firing*, e-pošta se še ne pošlje.

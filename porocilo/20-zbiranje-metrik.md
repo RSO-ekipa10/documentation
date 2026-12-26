@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ metrike imajo vse storitve, Prometheus in Grafana v AKS tečeta; zbrane metrike še niso pregledane, optimizacije še ni |
+| ne | 6 | ◐ metrike vseh storitev se zbirajo in so pregledane tudi v AKS; optimizacije še ni |
 
 ## Zahteva
 
@@ -11,7 +11,7 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Prometheus, Grafana ali podobno | ✓ | Prometheus in Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
-| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v vseh sedmih mikrostoritvah in payment-provider, bazen povezav, lastni števci storitev, Keycloak, prehod Traefik, zaostanek potrošnikov v NATS; v AKS zbranih metrik še nismo pregledali |
+| Ključne metrike (odzivnost, obremenitev) | ✓ | RED v vseh sedmih mikrostoritvah in payment-provider, bazen povezav, lastni števci storitev, Keycloak, prehod Traefik, zaostanek potrošnikov v NATS; izmerjene vrednosti iz AKS so med [dokazi](#dokazi) |
 | Uporaba metrik za optimizacijo | ○ | postopek je opisan, meritev v AKS še sledi |
 
 ## Kaj smo naredili
@@ -83,7 +83,7 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
 - **NATS** metrike daje uradni izvoznik (`prometheus-nats-exporter`) v istem podu kot strežnik, na vratih 7777:
   `nats_consumer_num_pending` (zaostanek potrošnika), `nats_consumer_num_ack_pending`,
   `nats_consumer_num_redelivered` ter zasedenost diska tokov. Ko strežnik ne teče, izvoznik še odgovarja z zadnjimi
-  vrednostmi, zato opozorilo poleg `up == 0` preveri tudi, ali nizi tokov manjkajo. Teh metrik v gruči še nismo zbirali.
+  vrednostmi, zato opozorilo poleg `up == 0` preveri tudi, ali nizi tokov manjkajo.
 - **Odkrivanje.** Prometheus zajame vsak pod z anotacijami `prometheus.io/scrape`, `prometheus.io/port` in
   `prometheus.io/path`; ničesar ni treba registrirati, oznaka `service` je ime charta. V chartu storitve vrednost
   `metrics.port` postane `METRICS_PORT`, vrata zabojnika `metrics` in anotacija. Service teh vrat nima, izris pa se
@@ -111,8 +111,9 @@ zato je opozorilo vidno le kot *Firing*.
 **Cilj za zahteve.** 99 % zahtev skozi prehod uspe v 1 sekundi, v obdobju 30 dni. Zahteva je dobra, če Traefik odgovori
 s statusom pod 500 v največ 1 s; 4xx je napaka klicatelja. Hitrost porabe (burn rate) je delež slabih zahtev, deljen z
 dovoljenim 1 %: pri 1 proračun traja natanko 30 dni. Zadnji dve pravili merita to hitrost in molčita, kadar je v
-daljšem oknu manj kot 100 zahtev. 30-dnevne vrednosti ne merimo, ker Prometheus hrani tri dni. **Pravili in plošči
-cilja še ne delujejo**: potrebujejo razred histograma pri 1 s, ki ga prehod še nima nastavljenega.
+daljšem oknu manj kot 100 zahtev. 30-dnevne vrednosti ne merimo, ker Prometheus hrani tri dni. Traefikov histogram
+privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
+[gateway #12](https://github.com/RSO-ekipa10/gateway/pull/12)).
 
 ## Analiza
 
@@ -148,7 +149,28 @@ cilja še ne delujejo**: potrebujejo razred histograma pri 1 s, ki ga prehod še
 - observability: `scripts/alert-rules.py` pravila opozoril v vsakem pull requestu preizkusi z orodjem `promtool` na
   izmišljenih nizih.
 - AKS, 26. 12. 2026: po namestitvi so odgovorili Grafana, Prometheus, Loki in Tempo, Prometheus pa uspešno zajema vsaj en cilj.
-  Ta preizkus ne pove, ali zajema metrike vseh storitev.
+  Ta preizkus ne pove, ali zajema metrike vseh storitev, zato smo to pogledali posebej: Prometheus istega dne ob 19.12
+  uspešno zajema vseh osem storitev, Keycloak, NATS, Traefik, cert-manager in Fluent Bit.
+- **Odzivnost v AKS**, 26. 12. 2026 od 16.17 do 19.17, promet so bili naši preizkusi v brskalniku in delo market-makerja:
+
+  | Storitev in pot | Zahtev | p50 | p95 | p99 |
+  |---|---|---|---|---|
+  | markets `POST /v1/shared-markets/lookup` | 1070 | 5 ms | 25 ms | 80 ms |
+  | trading `POST /v1/trading/orders` | 40 | 11 ms | 24 ms | 25 ms |
+  | payments `POST /v1/deposits` | 27 | 14 ms | 24 ms | 25 ms |
+  | trading `GET /v1/trading/portfolio` | 724 | 7 ms | 21 ms | 28 ms |
+  | tenants `GET /v1/me` | 305 | 5 ms | 19 ms | 35 ms |
+  | market-data `GET /v1/market-data/markets` | 36 | 4 ms | 15 ms | 44 ms |
+  | audit `GET /v1/audit` | 1089 | 3 ms | 9 ms | 21 ms |
+  | trading `GET /v1/internal/markets/:marketId/bot-book` | 3757 | 3 ms | 6 ms | 12 ms |
+
+  Prve zahteve na vsako pot po zagonu poda v tabeli ni, ker Prometheus novega niza ne šteje od nič. Take zahteve so
+  počasnejše: polog, pri katerem je payments najprej prebral še ključe Keycloaka, je trajal 111 ms
+  ([sled](19-centralizirano-belezenje.md#dokazi)). Vrednosti veljajo za majhen promet: kaj je ozko grlo, bo pokazala šele
+  obremenitev.
+- **Cilj za zahteve**, iste tri ure, prešteto v dnevniku dostopa prehoda: 17.126 odgovorov, med njimi nobeden `5xx`. Dlje kot
+  sekundo je trajalo 6 zahtev (1,6 do 3,1 s), dobrih je torej 99,96 %. Vseh šest je šlo na prijavne obrazce
+  Keycloaka. Zadnjo smo poiskali po času: prošnja za novo geslo, pri kateri Keycloak pošlje e-pošto, preden odgovori.
 - Merilniki bazena na pravem PostgreSQL z bazenom ene povezave: povezava zasedena, čakanje nanjo, spet prosta
   (integracijski testi tenants, payments in audit).
 - identity: integracijski test na pravem Keycloaku preveri metrike s histogrami na vratih za upravljanje in nikjer
@@ -159,10 +181,9 @@ cilja še ne delujejo**: potrebujejo razred histograma pri 1 s, ki ga prehod še
 
 ## Omejitve in naslednji koraki
 
-1. Pregledati metrike in nadzorne plošče v AKS, nato obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež
-   napak). Poraba pomnilnika ob prvem vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
-2. Prehod naj nastavi razred histograma pri 1 s (`metrics.prometheus.buckets`). Do takrat sta plošči cilja za zahteve prazni,
-   opozorili pa molčita.
+1. Obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež napak). Poraba pomnilnika ob prvem
+   vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
+2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.
 4. Ustvarjanje organizacij ima opozorili, svoje plošče pa še ne. Plošč nimajo niti lastni števci storitev (pologi, posli,
    samodejno zapiranje, projekcije, postavljanje ponudb).

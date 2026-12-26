@@ -185,6 +185,14 @@ preizkus po namestitvi, ki pa pove le tole:
 
 `/v1/market-data` brez žetona na javnem naslovu vrne `401`.
 
+Kar preizkus ne pove, smo istega dne pregledali prek javnega naslova in v shrambah nadzora:
+
+- **market-data.** Po prvem zagonu je v približno 70 sekundah prebral okoli 18.000 starejših dogodkov. Vseh 22 trgov preizkusne
+  organizacije je imelo tam enako stanje kot v markets. Nov trg in nakup sta bila vidna v manj kot sekundi, cena in
+  zgodovina sta bili prek REST in GraphQL enaki, druga organizacija pa je dobila `404`.
+- **observability.** Metrike, dnevniki in sledi se zbirajo; izmerjene vrednosti so v poglavjih
+  [19](19-centralizirano-belezenje.md#dokazi) in [20](20-zbiranje-metrik.md#dokazi).
+
 ## Ko kaj ne deluje
 
 Iz napak, ki smo jih v gruči ali pred njo res imeli:
@@ -203,8 +211,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 
 ## Omejitve in naslednji koraki
 
-1. **V AKS še ni pregledano:** podatki resničnih poslov v market-data, nadzorne plošče, zbrani dnevniki, opozorila po
-   e-pošti in skaliranje market-data in observability. Izmeriti je treba tudi, koliko procesorja in pomnilnika dodata.
+1. **V AKS še ni preizkušeno:** opozorila po e-pošti in skaliranje market-data. Izmeriti je treba tudi, koliko procesorja in
+   pomnilnika dodata market-data in observability.
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
 3. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.
