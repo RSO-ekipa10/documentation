@@ -68,7 +68,15 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Namestitev.** Argo CD vsako minuto pogleda v Git, izriše chart, ga uveljavi in počaka, da so novi podi pripravljeni.
   Stari podi strežejo, dokler novi niso pripravljeni. Nato požene preizkus iz charta (`smoke-test`), ki storitev pokliče
   prek njenega Service. Ročno spremembo v gruči razveljavi, zato velja samo to, kar piše v Gitu.
-- **Neuspela različica.** En poskus traja največ pet minut. Če se različica do takrat ne postavi ali preizkus
+- **Posodobitev po korakih (canary).** web, tenants in audit dobijo novo različico v dveh korakih. Najprej se zažene en sam
+  pod nove različice v svojem Deploymentu `<storitev>-canary`. Service mu pošilja delež pravih zahtev: polovico ob enem
+  starem podu, tretjino ob dveh. Drugi vsebnik v tem podu ves čas ponavlja preizkus, pri API-jih pa šteje tudi odgovore
+  `5xx`. Kubernetes pošilja zahteve samo podu, ki je v celoti pripravljen: različica, ki preizkusa ne prestane, zato
+  uporabnika sploh ne dobi, tista, ki se pokvari pozneje, pa jih izgubi v nekaj sekundah. Po minuti brez napake dobi novo
+  različico še Deployment storitve in poskusni pod izgine. Za to zadoščajo Kubernetes, Argo CD in chart
+  ([opis](https://github.com/RSO-ekipa10/deployments#an-update-begins-with-a-canary)). Po starem se posodabljajo storitve, ki
+  namenoma tečejo kot en pod (na primer identity in market-maker).
+- **Neuspela različica.** En poskus traja največ sedem minut. Če se različica do takrat ne postavi ali preizkus
   spodleti, `rollout` izpiše razlog, zapiše zadnjo različico, ki je delovala, in se konča rdeče. Novejše izdaje ne
   povozi, različice, ki je nekoč že delovala, pa ne umakne, ker je vzrok takrat drugje. Nedosegljiva gruča ne šteje
   kot napaka različice.
@@ -113,9 +121,13 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   aplikacijo GitHub več. Flux bi izdaje Helm ohranil in porabil manj, nima pa strani, na kateri se
   vidi stanje vseh storitev.
 - **Vrnitev je nov commit.** Argo CD sam ne vrne neuspele različice; če bi jo vrnili le v gruči, bi Git trdil nekaj
-  drugega, kot teče. Zato `rollout` prejšnjo različico zapiše v Git. Cena: do vrnitve lahko mine pet minut,
+  drugega, kot teče. Zato `rollout` prejšnjo različico zapiše v Git. Cena: do vrnitve lahko mine sedem minut,
   popravljena različica pa mora počakati na konec neuspelega poskusa. Migracij baze vrnitev ne razveljavi, zato morajo
   delovati tudi s prejšnjo različico storitve.
+- **Canary namesto dveh celih okolij (blue/green).** Preizkusili smo tudi blue/green z orodjem Argo Rollouts. Potrebuje
+  dodaten krmilnik v gruči in med zamenjavo dvojno število podov, preklop pa vse uporabnike naenkrat prestavi na novo
+  različico. Pri canaryju jo v prvi minuti dobi le del zahtev, za to pa zadošča en pod več. Cena: posodobitev je minuto
+  daljša, v tej minuti pa stara in nova različica obe bereta dogodke, zato morata delovati ena ob drugi.
 - **Zaupanje.** S ključem aplikacije GitHub lahko cevovod vsake storitve spremeni katerokoli datoteko v `deployments`.
   Kdor sme združevati v repozitorij storitve, zato posredno odloča o gruči. V ekipi dveh je to sprejemljivo.
 - **Skupni workflow namesto kopije v vsakem repozitoriju.** Sprememba cevovoda se naredi enkrat in velja za vse
@@ -161,6 +173,26 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   | 19.06.41 | cevovod je spremembo preizkusil, zgradil sliko in zapisal commit `Release tenants 606c898` |
   | 19.07.32 | [`rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51826607408) zelen: nova različica teče in je prestala preizkus |
 
+- **Neuspela različica se vrne sama**, AKS, 26. 12. 2026. V audit smo namenoma združili produkcijsko nastavitev z ravnjo
+  dnevnika, ki ne obstaja ([audit #21](https://github.com/RSO-ekipa10/audit/pull/21)). Testi so jo spustili skozi, ker
+  vrednosti za produkcijo ni nihče primerjal s tem, kar storitev sprejme.
+
+  | Ura | Dogodek |
+  |---|---|
+  | 18.06.08 | pull request združen v `main` |
+  | 18.08.22 | cevovod zapiše `Release audit 529b913` |
+  | 18.08.51 | poskusni pod se zažene in takoj konča: `LOG_LEVEL must be one of ...`; Deployment `audit` ostane nedotaknjen |
+  | 18.11.30 | drugi in zadnji poskus, enak izid |
+  | 18.13.51 | [`rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51980215098) izpiše razlog in zapiše [`Take back audit 529b913, ed1bf18 runs again`](https://github.com/RSO-ekipa10/deployments/commit/325390b712cd431618f954403cbeea60248f4992) |
+  | 18.16.36 | popravek združen ([audit #22](https://github.com/RSO-ekipa10/audit/pull/22)) |
+
+  Skrbnica organizacije je od 18.09.56 do 18.14.55 revizijsko sled odprla 262-krat; vsi odgovori so bili `200`. Popravek ima
+  tudi nov test: vrednosti charta za razvoj in produkcijo preveri ista koda kot ob zagonu storitve, zato bi se taka
+  različica zdaj ustavila že v pull requestu.
+- **Dobra različica po korakih**, AKS, 26. 12. 2026. tenants in audit sta se posodobila hkrati. Ob 18.16.19 sta bila poskusna
+  poda pripravljena in sta začela dobivati zahteve, po minuti sta novo različico dobila tudi Deploymenta, ob 18.17.38 poskusnih podov ni
+  bilo več. Program od zunaj je medtem obe storitvi in spletno stran klical štirikrat na sekundo, v petih minutah 3591-krat: na vse je
+  odgovorila storitev, nobena se ni izgubila.
 - **Izdane so** tenants, payments, audit, payment-provider, markets, trading, market-maker, identity, gateway, web, database
   in broker, od 26. 12. 2026 tudi market-data in observability. Commiti `Release <storitev> <commit>` so v
   [zgodovini različic](https://github.com/RSO-ekipa10/deployments/commits/main/apps/versions). Prve so bile zapisane, ko je
@@ -191,8 +223,6 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 
 ## Omejitve in naslednji koraki
 
-- Neuspele različice v AKS še nismo vrnili. Vrnitev je preizkušena v lokalnem Kubernetesu, zapis v GitHub pa proti
-  nadomestku.
 - Kadar cevovod v `main` pade, izdaje ni in v gruči ostane prejšnja različica, dokler ga nekdo ne popravi ali znova požene.
 - Mere dostave preberemo iz zgodovine ročno, nadzorne plošče zanje ni.
 - Argo CD kontrolnih vsot chartov cert-manager in Traefik ne preverja; pripeta je samo različica. sha256 preveri le pull

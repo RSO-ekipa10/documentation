@@ -37,7 +37,7 @@ požene Helm in kje je zapisana zgodovina:
 |---|---|
 | `helm upgrade --install -f values-prod.yaml --set-string ...` | Argo CD izriše chart z `values-prod.yaml` in parametri iz `apps/versions/<storitev>.yaml` ter uveljavi izid |
 | nova različica: isti ukaz z drugimi vrednostmi | nov commit v `deployments`, ki ga zapiše cevovod storitve |
-| `--wait` | Argo CD počaka, da so novi podi pripravljeni, največ pet minut |
+| `--wait` | Argo CD počaka, da so novi podi pripravljeni, največ sedem minut |
 | `helm test` | isti pod s preizkusom, ki ga Argo CD požene po vsaki uskladitvi |
 | `helm history` | zgodovina datoteke `apps/versions/<storitev>.yaml` v Gitu |
 | `helm rollback` | commit, ki vrne prejšnjo datoteko; po neuspelem preizkusu ga naredi workflow `rollout` |
@@ -111,5 +111,4 @@ Azure.
 
 ## Omejitve in naslednji koraki
 
-- Vrnitev na prejšnjo različico v AKS še ni preizkušena.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.
