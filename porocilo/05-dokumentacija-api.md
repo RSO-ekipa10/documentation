@@ -10,9 +10,9 @@ Ustvarite dokumentacijo za API.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, market-data, payment-provider in audit-export |
+| OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, market-data, payment-provider in audit-export; shema GraphQL v market-data |
 | Formati zahtev in odgovorov | ✓ | sheme v pogodbah, preverjene s testi |
-| Primeri tovorov | ✓ | v pogodbah vseh naštetih storitev; test zavrne telo brez primera |
+| Primeri tovorov | ✓ | pri vseh telesih zahtev in odgovorov v vseh naštetih pogodbah OpenAPI; test zavrne telo brez primera |
 | Sporočila o napakah za vsako storitev | ✓ | enotna oblika RFC 9457 s stalnim poljem `code` |
 
 ## Kaj smo naredili

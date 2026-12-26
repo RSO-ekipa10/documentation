@@ -11,7 +11,7 @@ Uvedite CI/CD (continuous integration in continuous deployment).
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Orodje CI/CD za gradnjo in testiranje | ✓ | GitHub Actions, skupni workflow [`service-ci-cd.yml`](https://github.com/RSO-ekipa10/.github/blob/main/.github/workflows/service-ci-cd.yml) |
-| Samodejno testiranje in namestitev na Kubernetes ob spremembi `main` | ✓ | test ob vsaki spremembi, izdaja različice pri dvanajstih od štirinajstih repozitorijev; Argo CD jo namesti v AKS takoj ali ob naslednjem vklopu gruče |
+| Samodejno testiranje in namestitev na Kubernetes ob spremembi `main` | ✓ | test ob vsaki spremembi, izdaja različice pri vseh štirinajstih repozitorijih; Argo CD jo namesti v AKS takoj ali ob naslednjem vklopu gruče |
 
 ## Kaj smo naredili
 
@@ -32,9 +32,8 @@ flowchart LR
   rollout -->|"zapiše zadnjo dobro različico"| versions
 ```
 
-Tako dela dvanajst repozitorijev storitev in delov platforme. market-data in observability spremembo za zdaj le preizkusita,
-market-data tudi zgradi sliko. 25. 12. 2026 je pot prvič tekla do konca v AKS: od združitve pull requesta do preizkušene nove
-različice v gruči so minile 3 minute in 22 sekund.
+Tako dela vseh štirinajst repozitorijev storitev in delov platforme. 25. 12. 2026 je pot prvič tekla do konca v AKS: od
+združitve pull requesta do preizkušene nove različice v gruči so minile 3 minute in 22 sekund.
 
 Vse storitve uporabljajo isti cevovod: workflow za večkratno uporabo v repozitoriju `.github`. Vsaka storitev ima le
 kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
@@ -99,8 +98,8 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   42.3.1). Namesti jih Argo CD iz uradnih virov, na pripetih različicah. Pull request prehoda iste različice prenese,
   preveri njihov sha256 in jih preveri proti shemam, zato napačna različica pade pred združitvijo.
 - **Repozitoriji brez slike** (database, broker, observability, gateway) uporabljajo isti workflow z
-  `build-image: false` in dodajo svoje preverbe (na primer gateway preizkusi delujoč prehod v Dockerju). database,
-  gateway in broker različico izdajo šele, ko uspejo tudi te.
+  `build-image: false` in dodajo svoje preverbe (na primer gateway preizkusi delujoč prehod v Dockerju). Različico izdajo
+  šele, ko uspejo tudi te.
 - **Infrastruktura** ima svoj workflow: `terraform fmt`, `validate`, `test`, TFLint in Checkov
   ([22. Terraform](22-terraform.md)).
 
@@ -163,10 +162,11 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   | 19.07.32 | [`rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51826607408) zelen: nova različica teče in je prestala preizkus |
 
 - **Izdane so** tenants, payments, audit, payment-provider, markets, trading, market-maker, identity, gateway, web, database
-  in broker. Commiti `Release <storitev> <commit>` so v
+  in broker, od 26. 12. 2026 tudi market-data in observability. Commiti `Release <storitev> <commit>` so v
   [zgodovini različic](https://github.com/RSO-ekipa10/deployments/commits/main/apps/versions). Prve so bile zapisane, ko je
-  bila gruča ustavljena: `rollout` je to ugotovil in se končal zeleno. V gruči so se vsi deli postavili skupaj, ob
-  [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) ([8](08-namestitev-v-oblak.md#dokazi)).
+  bila gruča ustavljena: `rollout` je to ugotovil in se končal zeleno. V gruči se je prvih dvanajst postavilo skupaj, ob
+  [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) ([8](08-namestitev-v-oblak.md#dokazi)),
+  market-data in observability pa dan pozneje; oba sta prestala svoj preizkus v gruči.
 - **Preizkus v lokalnem Kubernetesu (k3s) s pravim Argo CD** in z našimi charti in slikami. Teklo je osem delov,
   ki so bili takrat izdani, v več krogih in nikoli vsi hkrati.
 
@@ -193,8 +193,6 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 
 - Neuspele različice v AKS še nismo vrnili. Vrnitev je preizkušena v lokalnem Kubernetesu, zapis v GitHub pa proti
   nadomestku.
-- market-data in observability se še ne izdajata v `deployments`; njuna charta potrebujeta še anotacijo preizkusa za Argo
-  CD.
 - Kadar cevovod v `main` pade, izdaje ni in v gruči ostane prejšnja različica, dokler ga nekdo ne popravi ali znova požene.
 - Mere dostave preberemo iz zgodovine ročno, nadzorne plošče zanje ni.
 - Argo CD kontrolnih vsot chartov cert-manager in Traefik ne preverja; pripeta je samo različica. sha256 preveri le pull

@@ -23,8 +23,8 @@ različice ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)).
 
 25. 12. 2026 je `cluster` aplikacijo prvič namestil v Azure. V gruči so tekli tenants, payments, audit, markets, trading,
 market-maker, spletna stran, plačilni ponudnik, prehod, Keycloak, baza in posrednik. Uro pozneje je isti workflow naredil
-kopijo baz in gručo ustavil. market-data in observability se še ne izdajata, zato v gruči še ni cen in grafikonov, Grafane
-in skupnih dnevnikov.
+kopijo baz in gručo ustavil. market-data in observability takrat še nista bila izdana, zato v gruči ni bilo zgodovine cen,
+Grafane in skupnih dnevnikov. Argo CD ju je namestil 26. 12. 2026 ([dokazi](#dokazi)).
 
 ## Kako deluje
 
@@ -175,6 +175,16 @@ Prehod je našel tri napake, ki jih testi posameznih storitev niso mogli videti,
 **Nova različica v delujoči gruči:** samodejna posodobitev storitve tenants, [6](06-cevovod-ci-cd.md#dokazi). Kaj je
 izdano, kaže [`apps/versions`](https://github.com/RSO-ekipa10/deployments/tree/main/apps/versions).
 
+**Zadnja dva dela**, 26. 12. 2026. Argo CD je namestil še market-data in observability. Oba sta zdrava in sta prestala
+preizkus po namestitvi, ki pa pove le tole:
+
+| Del | Kaj preizkus preveri |
+|---|---|
+| market-data | sonda pripravljenosti prek Service odgovori; sonda vpraša bazo |
+| observability | Grafana odgovori in doseže svojo bazo, Prometheus, Loki in Tempo so pripravljeni, Prometheus uspešno zajema vsaj en cilj |
+
+`/v1/market-data` brez žetona na javnem naslovu vrne `401`.
+
 ## Ko kaj ne deluje
 
 Iz napak, ki smo jih v gruči ali pred njo res imeli:
@@ -194,7 +204,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 ## Omejitve in naslednji koraki
 
 1. **V Azure še ni preizkušeno:** vrnitev neuspele različice.
-2. Izdati še market-data in observability.
+2. **V AKS še ni pregledano:** podatki resničnih poslov v market-data, nadzorne plošče, zbrani dnevniki, opozorila po
+   e-pošti in skaliranje market-data in observability. Izmeriti je treba tudi, koliko procesorja in pomnilnika dodata.
 3. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
 4. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.

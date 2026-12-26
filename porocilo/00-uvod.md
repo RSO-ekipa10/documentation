@@ -17,7 +17,7 @@ simuliranega plačilnega ponudnika (1 kredit = 1 evrski cent).
 |---|---|---|
 | skrbnik platforme (`platform-admin`) | upravljavec Chance | pregleda vse organizacije, jih začasno ustavi in znova aktivira |
 | skrbnik organizacije (`tenant-admin`) | ustanovitelj organizacije in kdor mu to vlogo da | vabi člane, menja vloge, ustvari trg, ga financira s svojimi krediti, zapre in razreši |
-| trgovec (`trader`) | član organizacije | polni in dviguje kredite, kupuje delnice DA ali NE |
+| trgovec (`trader`) | član organizacije | polni in dviguje kredite, kupuje delnice DA ali NE in jih prodaja nazaj |
 
 En uporabnik je lahko član več organizacij, v vsaki z drugo vlogo. Prijava vedno velja za eno organizacijo; med
 organizacijami uporabnik preklopi s ponovno prijavo.
@@ -28,8 +28,8 @@ organizacijami uporabnik preklopi s ponovno prijavo.
 2. Ob odprtju trading z njegovega računa vzame financiranje in ga da botu tega trga (saga v storitvi markets).
 3. Bot (market-maker) v knjigo naročil postavi do pet ponudb DA in pet ponudb NE. Trading pare delnic naredi iz botovih
    kreditov, ko jih nakup potrebuje.
-4. Trgovci kupujejo s tržnimi naročili: nakup vzame najcenejše ponudbe ene strani. Do zaprtja lahko delnice tudi prodajo;
-   API to že podpira, spletna stran še ne.
+4. Trgovci kupujejo s tržnimi naročili: nakup vzame najcenejše ponudbe ene strani. Dokler je trg odprt, lahko delnice
+   tudi prodajo nazaj; API to že podpira, spletna stran še ne.
 5. Ob času zaprtja markets trg zapre sam, skrbnik ga lahko zapre tudi prej. Skrbnik ga nato razreši z DA ali NE, ali z
    INVALID, če na vprašanje ni mogoče odgovoriti. Trading v isti transakciji izplača zmagovalne delnice, pri INVALID pa
    trgovcem vrne vplačano; ustvarjalec trga dobi, kar ostane.
@@ -108,7 +108,8 @@ objavitelja k bralcu).
   ([12. Event sourcing in CQRS](12-event-sourcing-in-cqrs.md)).
 - **Pot v gručo.** Cevovod storitve zgradi sliko in novo različico zapiše v repozitorij `deployments`, Argo CD v gruči
   jo prevzame ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Gruča teče samo, ko jo potrebujemo; aplikacija je v njej prvič
-  tekla 25. 12. 2026, še brez market-data in observability ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
+  tekla 25. 12. 2026. market-data in observability sta se pridružila dan pozneje
+  ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
 
 ## Cilji kakovosti
 

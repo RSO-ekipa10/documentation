@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 5 | ✓ narejeno; od 25. 12. 2026 je v AKS nameščenih dvanajst od štirinajstih chartov |
+| ne | 5 | ✓ narejeno; v AKS je nameščenih vseh štirinajst chartov, prvih dvanajst od 25. 12. 2026, zadnja dva od 26. 12. 2026 |
 
 ## Zahteva
 
@@ -12,7 +12,7 @@ Uporabite Helm Charts za upravljanje namestitev Kubernetes.
 |---|---|---|
 | Helm charti za mikrostoritve | ✓ | mapa `helm/` v vsakem repozitoriju |
 | Konfiguracija za okolji dev in prod | ✓ | `values.yaml`, `values-dev.yaml`, `values-prod.yaml` |
-| Namestitev in posodobitev s Helm | ✓ | Argo CD chart izriše s Helmom in ga uveljavi v AKS; dvanajst namestitev in prva posodobitev |
+| Namestitev in posodobitev s Helm | ✓ | Argo CD chart izriše s Helmom in ga uveljavi v AKS; nameščenih je vseh štirinajst, posodobitve tečejo z vsako izdajo |
 
 ## Kaj smo naredili
 
@@ -78,7 +78,7 @@ Azure.
 
 - **Helm namesto golih manifestov ali Kustomize.** Goli manifesti bi za dve okolji pomenili podvojene datoteke.
   Kustomize prekrije manifeste brez predlog, nima pa parametrov in sheme, ki bi napačno vrednost zavrnila. Uradne
-  komponente (NATS, Traefik, Loki, Prometheus, Grafana) se tako ali tako razširjajo kot charti.
+  komponente (NATS, Traefik, Loki, Prometheus, Tempo, Grafana) se tako ali tako razširjajo kot charti.
 - **Argo CD namesto izdaj Helm.** Odpovedali smo se `helm history` in `helm rollback`, zgodovina in vrnitev pa sta zdaj
   commita, ki ju vidi vsak brez dostopa do gruče. Namestitev tudi ni vezana na to, da gruča teče v trenutku
   združitve. Flux bi izdaje Helm ohranil; ostaja izhod, če bi jih potrebovali. Cena: preizkus potrebuje še anotacijo
@@ -94,6 +94,7 @@ Azure.
   štirih minutah po namestitvi Argo CD postavila dvanajst naših delov, Traefik in cert-manager;
   [posodobitev storitve tenants](https://github.com/RSO-ekipa10/deployments/actions/runs/51826607408) je bila commit v
   `deployments` ([6](06-cevovod-ci-cd.md#dokazi)).
+  Charta market-data in observability je Argo CD namestil 26. 12. 2026; oba sta zdrava in sta prestala svoj preizkus.
 - `helm lint` in `helm template` z vrednostmi dev in prod v vsakem pull requestu storitve.
 - Workflow [`check`](https://github.com/RSO-ekipa10/deployments/actions/workflows/check.yml) v `deployments` ob vsaki
   izdani različici izriše vse aplikacije z istimi charti, commiti in parametri kot Argo CD in jih preveri proti shemam
@@ -110,6 +111,5 @@ Azure.
 
 ## Omejitve in naslednji koraki
 
-- Charta market-data in observability še nimata anotacije za Argo CD, zato ju v gruči še ni.
 - Vrnitev na prejšnjo različico v AKS še ni preizkušena.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.

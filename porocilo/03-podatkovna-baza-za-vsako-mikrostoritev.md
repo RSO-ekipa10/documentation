@@ -37,6 +37,9 @@ payment-provider, web, prehod) baze nimajo.
 - **Migracije.** Datoteke SQL v `migrations/shared/` in `migrations/tenant/` so oštevilčene in se ob zagonu izvedejo
   po vrsti, vsaka enkrat. Vsaka shema hrani seznam izvedenih datotek s kontrolno vsoto; datoteka, spremenjena po
   izvedbi, ustavi zagon. Pod hkratnim zaklepom (advisory lock) več podov ne migrira hkrati.
+- **Omejitev čakanja na zaklep.** Migracija na zaklep tabele čaka največ 2 sekundi (`lock_timeout`), nato spodleti.
+  `ALTER TABLE`, ki čaka na tabelo, namreč zadrži tudi vse poizvedbe za sabo, tudi poizvedbe različice, ki še streže.
+  Neuspelo migracijo storitev ob zagonu poskusi znova.
 - **Tuji podatki.** Storitev, ki potrebuje podatke druge, jih dobi z dogodki in hrani lastno kopijo. Trading ima
   kopijo vsakega trga iz dogodkov `MarketOpened`, `MarketClosed` in `MarketResolved`. Kopija se spremeni samo ob
   višji različici trga, zato vrstni red in ponovitve dogodkov ne spremenijo izida. Stolpci s tujimi identifikatorji

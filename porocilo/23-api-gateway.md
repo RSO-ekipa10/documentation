@@ -107,6 +107,7 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 - **AKS, javni naslov**, 25. 12. 2026: HTTP preusmeri na HTTPS (301), certifikat Let's Encrypt je prišel v prvem poskusu.
   `/` vrne 200, realm Keycloaka 200, `/v1/me` in `/v1/markets` brez žetona 401, `/admin`, `/realms/master` in
   `/v1/internal/...` 403. Odgovora 401 in 403 vrne prehod sam, zahteva do storitve sploh ne pride.
+  Od 26. 12. 2026 401 brez žetona vrne tudi `/v1/market-data`.
 - **Vrstni red ni pomemben.** V dnevniku
   [prve namestitve](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) se vidi, da Traefik in prehod najprej
   nista našla CRD-jev Gateway API. Argo CD je poskusil znova in 3 minute in 39 sekund po njegovi namestitvi je bil prehod
@@ -129,12 +130,12 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 
 ## Omejitve in naslednji koraki
 
-- V AKS še niso preizkušeni zahteve z veljavnim žetonom, omejevanje števila zahtev (429), zavrnitev povezave, ki je
-  NetworkPolicy ne dovoli, in zajem metrik.
+- V AKS še nista preizkušena zavrnitev povezave do oauth2-proxy, ki je NetworkPolicy ne dovoli, in zajem metrik prehoda.
 - Naslov odgovarja samo, ko je gruča vklopljena ([8](08-namestitev-v-oblak.md)).
-- `/v1/market-data` prehod že usmerja, storitve pa v gruči še ni.
+- Odgovorov `/v1/market-data` z veljavnim žetonom v AKS še nismo pregledali.
 - Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
 - Repliki prehoda sta lahko na istem vozlišču: varujeta pred izpadom poda in med posodobitvijo, pred izpadom vozlišča pa ne
   zanesljivo.
 - Odgovori prehoda (401, 403, 429, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.
+- Histogram trajanja nima razreda pri 1 s, ki ga potrebuje cilj za zahteve ([20](20-zbiranje-metrik.md)).

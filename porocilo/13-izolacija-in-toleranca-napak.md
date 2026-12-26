@@ -78,7 +78,8 @@ odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-
 - *Vhodna tabela (inbox):* bralec zapiše id dogodka v isti transakciji kot učinek in ga potrdi šele po potrditvi
   transakcije. Ponovljena dostava ne spremeni ničesar.
 - *Parkirani dogodki:* dogodek, ki dvajsetkrat zapored spodleti, trading shrani v `parked_events` z razlogom in
-  nadaljuje z ostalimi; `npm run parked -- --retry` ga kasneje ponovi.
+  nadaljuje z ostalimi; `npm run parked -- --retry` ga kasneje ponovi. Enako dela market-data; sporočilo, ki ga nobena
+  dostava ne bi mogla shraniti, parkira takoj.
 
 **Sage s kompenzacijo.**
 - *Dvig:* bremenitev v trading → izplačilo pri ponudniku. Če izplačilo spodleti, payments objavi `WithdrawalFailed`,
@@ -121,6 +122,7 @@ vrstnega reda ne določa nihče.
 |---|---|---|
 | markets | trgovanje na odprtih trgih (trading ima svojo kopijo trga) | novi trgi, zapiranje (tudi samodejno; po času zaprtja trading nakupov vseeno ne sprejme), razreševanje, pridružitev prek deljene povezave (`503`) |
 | market-maker | nakupi proti ponudbam, ki že stojijo | osvežitev cen |
+| market-data | vse drugo; po vrnitvi dohiti iz tokov (30 dni) | seznami trgov s cenami in zgodovina cen prek market-data |
 | payments | trgovanje, portfelj | pologi in dvigi |
 | trading | seznam trgov, polog pri ponudniku (kredit se pripiše, ko trading spet teče) | nakupi, stanje |
 | posrednik NATS | vse zahteve; dogodki čakajo v izhodnih tabelah | odziv drugih storitev na dogodke (zamik) |

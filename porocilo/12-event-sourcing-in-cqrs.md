@@ -11,7 +11,7 @@ Implementirajte vzorca Event Sourcing in CQRS.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Event Sourcing za sledenje sprememb podatkov | ✓ | knjiga (ledger) kreditov in delnic v [trading](https://github.com/RSO-ekipa10/trading) |
-| CQRS za ločena modela branja in pisanja | ✓ | v trading ločeni projekciji; samostojna bralna modela v [market-data](https://github.com/RSO-ekipa10/market-data) (cene) in [audit](https://github.com/RSO-ekipa10/audit) (revizijska sled) |
+| CQRS za ločena modela branja in pisanja | ✓ | v trading ločeni projekciji; samostojna bralna modela v [market-data](https://github.com/RSO-ekipa10/market-data) (trgi in cene) in [audit](https://github.com/RSO-ekipa10/audit) (revizijska sled) |
 | Ponovno predvajanje dogodkov za obnovo stanja | ✓ | ukaz `npm run replay` v trading in market-data |
 
 ## Kaj smo naredili
@@ -24,8 +24,8 @@ vsake organizacije v svoji bazi, skrbnik organizacije pa ga bere prek njenega AP
 spletnega vmesnika ([15](15-graficni-vmesnik.md)). Ukazi gredo v storitve, ki dogodke objavijo; audit nima nobene poti
 za pisanje in ne kliče nobene storitve.
 
-Drugi samostojni bralni model je market-data: iz dogodkov storitev markets in trading gradi sezname trgov s cenami in
-zgodovino cen za grafikon.
+Drugi samostojni bralni model je market-data: iz dogodkov storitev markets in trading gradi sezname trgov s trenutno ceno
+in zgodovino cen za grafikon. Ukazov nima, piše ga samo tok dogodkov.
 
 ## Kako deluje
 
@@ -48,7 +48,16 @@ zgodovino cen za grafikon.
 - Sprožilec (trigger) v bazi zavrne `UPDATE`, `DELETE` in `TRUNCATE` na tabeli knjige.
 - Nakup je ena transakcija: `SharesBought` na toku kupca, `BotSharesSold` na toku bota, povečanje zaporedne številke
   posla trga in `TradeExecuted` v izhodni tabeli.
-- Prodaja je prav tako ena transakcija: `SharesSold` na toku prodajalca in `BotSharesSold` nasprotne strani na toku bota.
+
+**Prodaja delnic.** Trgovec sme delnice prodati nazaj, dokler je trg odprt: `GET /v1/trading/sale-quote` pokaže,
+koliko bi dobil, `POST /v1/trading/sales` proda (vse ali nič, z glavo `Idempotency-Key`).
+- Prodaja S delnic ene strani je nakup S delnic druge strani iz botovih ponudb in zamenjava S parov po 1 kredit.
+  Izkupiček je torej S kreditov, zmanjšanih za ceno teh delnic.
+- Vse je ena transakcija z istimi zaklepi kot nakup: `SharesSold` na toku prodajalca in `BotSharesSold` za drugo
+  stran na toku bota. En dogodek pokrije nakup in zamenjavo, zato lahko proda tudi trgovec brez kreditov.
+- Z `minProceedsMicro` trgovec zahteva najmanjši izkupiček; če bi dobil manj, se prodaja zavrne in odgovor nosi novo
+  ponudbo. Prav tako se zavrne prodaja več delnic, kot jih ima, ali več, kot jih prenesejo ponudbe bota.
+- Javni dogodek je isti `TradeExecuted` z `kind: sale`, opisan kot nakup druge strani, ki premakne ceno.
 
 **Branje.** Tabeli `accounts` in `positions` sta projekciji knjige, posodobljeni v isti transakciji kot dodajanje.
 Branje stanja (portfelj, denarnica, glava strani) bere samo projekciji, ne knjige.
@@ -69,14 +78,19 @@ vsak trgovec dobi nazaj, kar je v trg vplačal, ustvarjalec pa ostanek.
 shranjenima projekcijama; `--rebuild` projekciji zamenja s ponovno izračunanima. Testi primerov uporabe po vsakem
 scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 
-**Bralni model cen (market-data).**
-- Trije trajni potrošniki berejo tokove `TENANTS`, `MARKETS` in `TRADING`. Dogodki trgov in poslov se najprej zapišejo, kot
-  so prišli, v tabelo `consumed_events` svoje organizacije, ki se samo dopolnjuje. V isti transakciji se posodobita
-  povzetek trga in zgodovina cen.
+**Bralni model trgov in cen (market-data).**
+- Trije trajni potrošniki berejo tokove `TENANTS`, `MARKETS` in `TRADING` ([18](18-event-streaming.md)). Dogodki trgov in
+  poslov se najprej zapišejo, kot so prišli, v tabelo `consumed_events` v shemi svoje organizacije, ki se samo dopolnjuje.
+  V isti transakciji se posodobi bralni model.
+- Bralni model sta tabeli `market_summaries` (povzetek trga) in `price_points` (zgodovina cen), v oštevilčenih različicah.
+  Tabela `projection_checkpoints` pove, katera različica se bere.
 - Vrstni red in ponovitve ne spremenijo izida: storitve objavljajo neodvisno, zato lahko posel pride pred odprtjem trga.
+  Stanje trga sledi najvišji videni različici trga, posli pa se ločijo po trgu in zaporedni številki (`tradeSequence`).
 - **Obnova med delovanjem.** `npm run replay` iz shranjenih dogodkov zgradi novo različico bralnega modela ob stari. Novi
-  dogodki se medtem zapisujejo v obe. Na koncu različici primerja in branje preklopi v eni transakciji, zato nihče ne vidi
-  napol zgrajenega modela. Tako pride do starih podatkov tudi sprememba pravil projekcije.
+  dogodki se medtem zapisujejo v obe. Na koncu različici primerja po trgih in branje preklopi v eni transakciji, zato nihče
+  ne vidi napol zgrajenega modela. Tako pride do starih podatkov tudi sprememba pravil projekcije.
+- **Starejše od tokov.** Tok hrani dogodke 30 dni. Česar market-data ni prejela, obnova ne vrne; take dogodke naloži
+  `npm run backfill` iz datoteke.
 - Branje gre prek REST in GraphQL ([17](17-graphql-in-grpc.md)); poti za pisanje v gruči ni.
 
 **Bralni model revizijske sledi (audit).**
@@ -107,7 +121,8 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - **Ločen bralni model za cene (CQRS).** Seznami trgov in zgodovina cen se berejo veliko pogosteje, kot se spreminjajo,
   in v drugačni obliki, kot jo potrebuje pisanje. Zato jih gradi storitev market-data iz dogodkov `MarketOpened`,
   `TradeExecuted` in drugih, s svojo kopijo dogodkov, iz katere bralni model kadarkoli zgradi znova. Cena: podatki
-  zaostajajo za poslom, dokler ne pride njegov dogodek, vsak dogodek pa je shranjen še enkrat.
+  zaostajajo za poslom, dokler ne pride njegov dogodek, vsak dogodek pa je shranjen še enkrat. Odjemalec, ki je pravkar
+  trgoval, zaostanek reši z `afterSequence` ([17](17-graphql-in-grpc.md)).
 - **Revizijska sled kot ločen bralni model** namesto branja zgodovine iz storitev samih. Tokovi v posredniku hranijo
   dogodke 30 dni, Loki dnevnike tri dni, vsaka storitev pa bi lahko svoje vrstice spremenila. audit zbere
   dogodke vseh storitev na enem mestu, jih nikoli ne briše in vanj ne piše nobena druga storitev. Branje celotne
@@ -129,10 +144,13 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - Integracijski test na pravem PostgreSQL: polog, povračilo ali poravnava, dostavljeni večkrat hkrati, spremenijo
   knjigo enkrat.
 - `npm run replay` na bazi lokalnega prikaza.
+- trading: prodaja (`tests/domain/sale.test.ts`, `tests/usecases/sell-shares.test.ts`,
+  `tests/usecases/sales-property.test.ts`).
 - trading: `tests/domain/refund-settlement.test.ts` (vračila, sorazmerno zmanjšanje in zavrnitev trga, ki se ne
   izide).
-- market-data: obnova na pravem PostgreSQL (`tests/integration/replay.integration.test.ts`), projekcija in vrstni red
-  dogodkov (`tests/domain/projection.test.ts`, `tests/usecases/record-event.test.ts`).
+- market-data: obnova (`tests/usecases/replay-projections.test.ts`), tudi na pravem PostgreSQL
+  (`tests/integration/replay.integration.test.ts`), projekcija in vrstni red dogodkov (`tests/domain/projection.test.ts`,
+  `tests/usecases/record-event.test.ts`).
 - audit: testi verige in mej preverjanja (`tests/domain/hash-chain.test.ts`, `tests/usecases/verify-chain.test.ts`),
   test, da nobena datoteka kode ne spreminja ali briše vnosov (`tests/adapters/append-only.test.ts`), testi poti in
   tokov proti pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS preverijo sprožilec,
@@ -143,9 +161,9 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 
 ## Omejitve in naslednji koraki
 
-- market-data še ne teče v gruči in spletna stran je še ne kliče, zato cen in grafikona uporabnik še ne vidi.
-- Dogodkov, starejših od 30 dni, v toku ni več. Če market-data začne delati pozneje, jih je treba uvoziti iz datoteke
-  (`npm run backfill`).
+- market-data v AKS teče, projekcij iz resničnih poslov pa tam še nismo pregledali. Spletna stran je še ne kliče, zato
+  trenutnih cen in grafikona uporabnik še ne vidi.
+- Dogodkov, starejših od 30 dni, v toku ni več. Če market-data pozneje gradimo znova, jih je treba uvoziti iz datoteke.
 - Revizijske sledi ni mogoče zgraditi znova: tok hrani dogodke 30 dni, dnevnik pa vse od začetka. Izguba baze audit
   je zato izguba sledi, varnostne kopije ([3](03-podatkovna-baza-za-vsako-mikrostoritev.md)) so zanjo nujne.
 - audit se v bazo prijavi kot lastnik svojih tabel. Ločena prijava samo za migracije bi zožila, kdo lahko obide

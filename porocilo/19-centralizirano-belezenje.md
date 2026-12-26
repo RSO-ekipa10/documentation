@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ sklad je pripravljen in preizkušen lokalno, v gruči še ne teče |
+| ne | 6 | ◐ sklad je preizkušen lokalno, v AKS teče od 26. 12. 2026; tam zbrani dnevniki še niso pregledani |
 
 ## Zahteva
 
@@ -11,7 +11,7 @@ Implementirajte centraliziran sistem za beleženje in analizo dnevnikov.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Orodje za zbiranje (ELK, Fluentd ali podobno) | ✓ | Fluent Bit → Loki → Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
-| Dnevniki vseh storitev na enem mestu | ◐ | Fluent Bit bere dnevnike podov v `prod`, `gateway` in `monitoring`; v AKS storitve tečejo, observability pa še ni nameščen |
+| Dnevniki vseh storitev na enem mestu | ◐ | Fluent Bit bere dnevnike podov v `prod`, `gateway` in `monitoring`; observability v AKS teče, zbranih dnevnikov tam še nismo pregledali |
 | Opozorila glede na vzorce v dnevnikih | ✓ | pravilo "WithdrawalFailed in the logs" |
 
 ## Kaj smo naredili
@@ -26,6 +26,10 @@ storitev ne pozna Lokija ali Fluent Bit.
   `correlationId`. Vrstica, ki ni JSON (na primer sled sklada), ostane besedilo.
 - **Oznake v Lokiju.** Loki indeksira samo oznake, zato jih je malo in so stalne: `namespace`, `app`, `tenant` in
   `job`. `correlationId` ni oznaka, ampak se išče v vrstici (`|= "<id>"`), sicer bi vsaka zahteva ustvarila nov niz.
+- **Kaj se iz dnevnika prehoda izloči.** Koda vabila ali id plačilne strani delujeta za vsakogar, ki ju prebere. Fluent
+  Bit zato pot shrani kot `/v1/invites/:hidden/accept` ali `/checkout/:hidden` in skrije tudi vsak drug del poti s 16
+  ali več znaki, ki ni UUID in ni ime datoteke. Naslove obiskovalcev izbriše, tudi iz sporočil Traefikovega
+  dnevnika; odrezano vrstico Traefika shrani kot `:hidden`.
 - **Sledenje zahtevi.** `correlationId` potuje z zahtevo in z dogodki, zato ena poizvedba pokaže vse vrstice ene
   operacije po vseh storitvah. Storitev vzame id iz glave `X-Correlation-Id` ali naredi novega in ga vrne v odgovoru.
 - **Saga ohrani id zahteve.** Polog in dvig si v bazi zapomnita id korelacije zahteve, ki ju je začela. Bremenitev v
@@ -35,16 +39,15 @@ storitev ne pozna Lokija ali Fluent Bit.
 - **Revizijska sled po id.** audit hrani `correlationId` vsakega dogodka, skrbnik organizacije pa z
   `GET /v1/audit?correlationId=<id>` dobi vse dogodke ene operacije ([12](12-event-sourcing-in-cqrs.md)). Funkcija
   za izvoz pošlje svoj id korelacije z vsako stranjo, zato se izvoz najde tudi v dnevnikih storitve audit.
-- **Sledi (traces).** Dnevnik pove, kaj se je zgodilo, sled pa, kje je šel čas. tenants, payment-provider in audit z
-  OpenTelemetry izmerijo vsako zahtevo in v njej klice drugih storitev, stavke SQL, čakanje na povezavo do baze in objavo
-  dogodka. Id sledi potuje v glavi `traceparent`, pri dogodku kot glava sporočila, zato je zapis v revizijsko sled del
+- **Sledi (traces).** Dnevnik pove, kaj se je zgodilo, sled pa, kje je šel čas. tenants, payments, payment-provider in
+  audit z OpenTelemetry izmerijo vsako zahtevo in v njej klice drugih storitev, stavke SQL, čakanje na povezavo do baze in
+  objavo dogodka. Id sledi potuje v glavi `traceparent`, pri dogodku kot glava sporočila, zato je zapis v revizijsko sled del
   sledi zahteve, ki je dogodek povzročila. Vsaka vrstica dnevnika zahteve ima `trace_id`.
-- **Kam gredo sledi.** Hrani jih Tempo v observability, tri dni kot dnevnike. V Grafani vodi povezava od vrstice dnevnika do
-  sledi in nazaj. Naslov je nastavitev charta `tracing.endpoint`, za zdaj prazna, zato storitve sledi še nikamor ne
-  pošiljajo. Počasna shramba zahteve ne zadrži: čaka največ 2048 izmerjenih korakov, ostali se zavržejo.
-- **Kaj v sledeh in dnevnikih ni.** Sled nima vrednosti iz stavkov SQL, naslovov URL, glav in id-jev uporabnikov. Iz
-  dnevnika dostopa prehoda Fluent Bit izbriše naslove obiskovalcev, kode vabil in id-je plačilnih strani: koda ali id
-  deluje za vsakogar, ki ga prebere.
+- **Kam gredo sledi.** Hrani jih Tempo v observability, tri dni kot dnevnike; sprejema OTLP prek HTTP. V Grafani vodi
+  povezava od vrstice dnevnika do sledi in nazaj. Naslov je nastavitev charta `tracing.endpoint`, za zdaj
+  prazna, zato storitve sledi še nikamor ne pošiljajo. Počasna shramba zahteve ne zadrži: čaka največ 2048 izmerjenih
+  korakov, ostali se zavržejo.
+- **Kaj v sledeh ni.** Sled nima vrednosti iz stavkov SQL, naslovov URL, glav in id-jev uporabnikov.
 - **Ko Loki ne odgovarja,** Fluent Bit neposlane dnevnike shrani na disk vozlišča (do 100 MB) in jih pošlje pozneje.
 - **Opozorilo.** Grafana vsako minuto izvede poizvedbo
   `sum(count_over_time({namespace="prod"} |= "WithdrawalFailed" [5m]))` in sproži opozorilo, ko v zadnjih petih
@@ -74,11 +77,13 @@ storitev ne pozna Lokija ali Fluent Bit.
 ## Dokazi
 
 - `docker compose up` v repozitoriju observability zažene vseh pet komponent s prikazno storitvijo; opozorili za neuspel
-  dvig in za napake se sprožita. Tempo je bil dodan pozneje in doslej preizkušen samo zunaj zabojnika.
-- `scripts/gateway-log-check.py` s pravim Fluent Bit preveri, da se kode vabil in naslovi iz dnevnika prehoda izbrišejo.
-- Testi sledi: `tests/web/tracing.test.ts` in `tests/integration/tracing.integration.test.ts` v tenants,
+  dvig in za napake se sprožita. Tempo je bil dodan pozneje in lokalno preizkušen samo zunaj zabojnika.
+- `scripts/gateway-log-check.py` s pravim Fluent Bit preveri, da se kode vabil in naslovi iz dnevnika prehoda izbrišejo;
+  teče v cevovodu.
+- Testi sledi: `tests/web/tracing.test.ts` in `tests/integration/tracing.integration.test.ts` v tenants in payments,
   `tests/tracing.test.ts` v payment-provider in audit.
-- `helm test` charta preveri, da Loki in Grafana odgovarjata.
+- Preizkus charta po namestitvi preveri, da Grafana, Prometheus, Loki in Tempo odgovarjajo. V AKS je uspel 26. 12. 2026.
+  Zbiranja dnevnikov s Fluent Bit ne preverja.
 - payments: dogodek, ki konča polog, ima id zahteve, ki je polog ustvarila, ne webhooka (`tests/web/webhook-api.test.ts`);
   id ostane isti od zahteve prek bremenitve do dogodka, ki konča dvig (`tests/usecases/provider-events.test.ts`), tudi
   ko polog konča ozadno opravilo (`tests/usecases/jobs.test.ts`); migracija doda stolpec obstoječim shemam
@@ -86,9 +91,10 @@ storitev ne pozna Lokija ali Fluent Bit.
 
 ## Omejitve in naslednji koraki
 
-- Namestitev observability v AKS in posnetek nadzorne plošče z dnevniki prave obremenitve. Do takrat so dnevniki v gruči
-  dostopni samo z ukazom `kubectl logs`.
-- Sledi še nimajo payments, markets, trading, market-data in market-maker, zato se sled pri njih prekine. Prehod jih zna
-  pošiljati, a so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
-- Poraba pomnilnika in diska pri Tempu je ocena; izmerimo jo, ko bo tekel v gruči.
+- Pregledati dnevnike, zbrane v AKS, in posneti nadzorno ploščo z dnevniki prave obremenitve. Do takrat dnevnike v gruči
+  beremo z ukazom `kubectl logs`.
+- markets, trading, market-data in market-maker sledi še nimajo, zato se sled pri njih prekine. Prehod jih zna pošiljati, a
+  so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
+- Storitvam s sledmi je treba nastaviti naslov Tempa; do takrat je Tempo v gruči prazen.
+- Poraba pomnilnika in diska pri Tempu je ocena; v gruči je še nismo izmerili.
 - Grafana nima nastavljenega strežnika SMTP: opozorilo je vidno kot *Firing*, e-pošta se še ne pošlje.

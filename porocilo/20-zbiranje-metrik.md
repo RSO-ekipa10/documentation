@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ metrike imajo vse storitve; v AKS jih še nihče ne zbira, optimizacije še ni |
+| ne | 6 | ◐ metrike imajo vse storitve, Prometheus in Grafana v AKS tečeta; zbrane metrike še niso pregledane, optimizacije še ni |
 
 ## Zahteva
 
@@ -11,18 +11,19 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Prometheus, Grafana ali podobno | ✓ | Prometheus in Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
-| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v vseh sedmih mikrostoritvah in payment-provider, bazen povezav, Keycloak, prehod Traefik, zaostanek potrošnikov v NATS; v AKS se še ne zbirajo |
-| Uporaba metrik za optimizacijo | ○ | postopek je opisan, meritev po namestitvi observability |
+| Ključne metrike (odzivnost, obremenitev) | ◐ | RED v vseh sedmih mikrostoritvah in payment-provider, bazen povezav, lastni števci storitev, Keycloak, prehod Traefik, zaostanek potrošnikov v NATS; v AKS zbranih metrik še nismo pregledali |
+| Uporaba metrik za optimizacijo | ○ | postopek je opisan, meritev v AKS še sledi |
 
 ## Kaj smo naredili
 
 En strežnik Prometheus zbira metrike podov, Grafana jih prikaže na treh nadzornih ploščah: pregled RED (rate,
-errors, duration) vseh storitev, RED ene storitve in dnevniki. Devet opozoril bere metrike: napake storitev, izpad in
-polnjenje posrednika, naraščajoč zaostanek potrošnikov, notranje napake GraphQL, nenavadno ustvarjanje organizacij in
-cilj uspešnih zahtev.
+errors, duration) vseh storitev, RED ene storitve in dnevniki. Od desetih opozoril jih devet bere metrike: napake storitev,
+izpad in polnjenje posrednika, naraščajoč zaostanek potrošnikov, notranje napake GraphQL, nenavadno ustvarjanje organizacij
+in cilj uspešnih zahtev. Deseto bere dnevnike.
 
 Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero odgovorijo, z istim modulom
-(`src/adapters/metrics/metrics.ts`, prom-client 15), zato so imena in vrata povsod enaka in ena nadzorna plošča bere vse. Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
+(`src/adapters/metrics/metrics.ts`, prom-client 15), zato so imena in vrata povsod enaka in ena nadzorna plošča bere vse.
+Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
 
 ## Kako deluje
 
@@ -31,17 +32,18 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
 | Niz | Vrsta | Oznake | Kje |
 |---|---|---|---|
 | `http_requests_total` | števec | `method`, `route`, `status_code`, `tenant` | vse |
-| `http_request_duration_seconds` | histogram, privzeti razredi prom-client (5 ms do 10 s) | `method`, `route`, `status_code`; v tenants in payments še `tenant` | vse |
-| `db_pool_connections` | merilnik | `state`: `total` ali `idle` | storitve z bazo |
-| `db_pool_waiting_clients` | merilnik | brez | storitve z bazo |
-| `service_info` | merilnik, vedno 1 | `version`: commit, ki teče | tenants, audit, payment-provider |
+| `http_request_duration_seconds` | histogram, privzeti razredi prom-client (5 ms do 10 s) | `method`, `route`, `status_code` | vse |
+| `db_pool_connections` | merilnik | `state`: `total` ali `idle` | tenants, payments, audit, markets, trading, market-data |
+| `db_pool_waiting_clients` | merilnik | brez | iste |
+| `service_info` | merilnik, vedno 1 | `version`: commit, ki teče | tenants, payments, audit, payment-provider |
 | `deposits_total`, `withdrawals_total` | števca | `outcome` | payments |
 | `credits_moved_total`, `flag_refusals_total` | števca | `direction`; `flag` | payments |
 | `outbox_oldest_event_age_seconds` | merilnik | brez | payments |
 | `tenants_created_total`, `tenant_creation_refused_total` | števca | `reason` pri zavrnitvah | tenants |
-| `trading_trades_total`, `trading_orders_refused_total` | števca | `kind` (nakup ali prodaja), pri zavrnitvah še `reason` in `market_status` | trading |
+| `trading_trades_total`, `trading_orders_refused_total` | števca | `kind` (`buy` ali `sale`), pri zavrnitvah še `reason` in `market_status` | trading |
 | `markets_auto_close_total` | števec | `outcome` | markets |
 | `market_data_projection_events_total`, `graphql_errors_total` | števca | `result`; `code` | market-data |
+| `market_data_projection_trade_sequence_gap` | histogram | brez | market-data |
 | `market_maker_quote_runs_total`, `market_maker_refused_puts_total` | števca | `outcome`; brez | market-maker |
 | `process_*`, `nodejs_*` | privzete metrike procesa | | vse |
 
@@ -51,10 +53,10 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
   pot, ki je ne pozna nobena pot storitve; id ali URL nikoli ne postane vrednost oznake. `tenant` je najemnik iz
   žetona, ki ga je storitev preverila, sicer `none`: brez žetona, z zavrnjenim žetonom, za webhook ponudnika (njegov
   dokaz je podpis, ne žeton) in vedno v payment-provider, kjer ključ API predstavlja eno trgovino. Iz glave ali telesa
-  se nikoli ne bere. Histogram trajanja te oznake nima: vsaka kombinacija oznak je v njem 14 nizov, organizacijo pa lahko
-  ustvari vsak. V tenants in payments jo je treba še odstraniti.
+  se nikoli ne bere. V market-maker je vedno `none`. Histogram trajanja te oznake nima: vsaka kombinacija oznak je v njem 14
+  nizov, organizacijo pa lahko ustvari vsak.
 - **Napake in trajanje.** Napake so vrednosti `status_code` od 400 naprej. Trajanje teče od prihoda zahteve do konca
-  odgovora, skupaj s preverjanjem žetona.
+  odgovora, skupaj s preverjanjem žetona. Klicev gRPC v trading ti nizi ne štejejo.
 - **Bazen povezav** se prebere ob vsakem zajemu. Čakajoči odjemalci nad 0 pomenijo, da zahteve čakajo na povezavo:
   bazen (5 povezav na pod) je ozko grlo ali pa povezave držimo predolgo.
 - **Ustvarjanje organizacij.** tenants šteje ustvarjene organizacije in zavrnitve po razlogu (nepotrjen naslov,
@@ -68,6 +70,9 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
 - **Starost izhodne tabele.** `outbox_oldest_event_age_seconds` pove, koliko časa čaka najstarejši neobjavljen dogodek.
   Praviloma je pod sekundo; ko raste, trading in audit o pologih ne izvesta ničesar. Prebere se iz baze ob vsakem
   zajemu, zato raste tudi, ko obstane samo objavljanje.
+- **Števci drugih storitev.** trading šteje posle in zavrnjena naročila z razlogom; markets samodejna zapiranja; market-data,
+  kaj se je zgodilo s prebranim dogodkom, koliko poslov trga še manjka pod najvišjo videno številko in napake GraphQL
+  po kodi; market-maker izide postavljanja ponudb.
 - **Keycloak** streže `/metrics` na vratih za upravljanje 9000, ob sondah zdravja, s svojimi imeni (Micrometer, na
   primer `http_server_requests_seconds`) in s histogrami trajanja zahtev. Vrata HTTP 8080 na `/metrics` odgovorijo
   `404`.
@@ -79,12 +84,35 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
   `nats_consumer_num_pending` (zaostanek potrošnika), `nats_consumer_num_ack_pending`,
   `nats_consumer_num_redelivered` ter zasedenost diska tokov. Ko strežnik ne teče, izvoznik še odgovarja z zadnjimi
   vrednostmi, zato opozorilo poleg `up == 0` preveri tudi, ali nizi tokov manjkajo. Teh metrik v gruči še nismo zbirali.
-- **Cilj uspešnih zahtev.** 99 % zahtev skozi prehod naj v 30 dneh uspe v eni sekundi. Opozorili gledata, kako hitro
-  porabljamo dovoljeni odstotek neuspelih: hitro porabo v eni uri in počasnejšo v šestih.
 - **Odkrivanje.** Prometheus zajame vsak pod z anotacijami `prometheus.io/scrape`, `prometheus.io/port` in
   `prometheus.io/path`; ničesar ni treba registrirati, oznaka `service` je ime charta. V chartu storitve vrednost
   `metrics.port` postane `METRICS_PORT`, vrata zabojnika `metrics` in anotacija. Service teh vrat nima, izris pa se
   ustavi, če so enaka vratom API-ja. NetworkPolicy do njih spusti samo imenski prostor `monitoring`.
+- **Plošči.** Pregled RED ima spodaj še vrstico za prehod in Keycloak, ki imata svoja imena metrik, in vrstico za cilj
+  uspešnih zahtev. RED ene storitve ima vrstico zasičenosti: zaostanek potrošnikov v JetStream, zaostanek zanke dogodkov
+  (p99), bazen povezav (zasedene in čakajoče) in napake GraphQL po kodi.
+
+**Opozorila.** Grafana vsako minuto preveri deset pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
+zato je opozorilo vidno le kot *Firing*.
+
+| Opozorilo | Kdaj se sproži |
+|---|---|
+| `WithdrawalFailed` v dnevnikih | vsaj ena vrstica v zadnjih 5 minutah ([19](19-centralizirano-belezenje.md)) |
+| storitev vrača napake | več kot 5 % odgovorov 5xx 2 minuti, pri več kot 0,05 zahteve na sekundo |
+| posrednik ne deluje | izvoznik NATS 2 minuti ne odgovarja ali nima nizov tokov |
+| disk JetStream se polni | tokovi 5 minut zasedajo več kot 80 % omejitve |
+| zaostanek potrošnika raste | več kot 10 čakajočih sporočil in število narašča, 10 minut |
+| notranje napake GraphQL | nova napaka `internal_error` v zadnjih 5 minutah |
+| veliko novih organizacij | več kot 10 v eni uri |
+| veliko zavrnjenih ustvarjanj | več kot 20 v eni uri |
+| proračun napak hitro gori | hitrost porabe nad 14,4 v zadnji uri in zadnjih 5 minutah |
+| proračun napak gori | hitrost porabe nad 6 v zadnjih 6 urah in zadnjih 30 minutah |
+
+**Cilj za zahteve.** 99 % zahtev skozi prehod uspe v 1 sekundi, v obdobju 30 dni. Zahteva je dobra, če Traefik odgovori
+s statusom pod 500 v največ 1 s; 4xx je napaka klicatelja. Hitrost porabe (burn rate) je delež slabih zahtev, deljen z
+dovoljenim 1 %: pri 1 proračun traja natanko 30 dni. Zadnji dve pravili merita to hitrost in molčita, kadar je v
+daljšem oknu manj kot 100 zahtev. 30-dnevne vrednosti ne merimo, ker Prometheus hrani tri dni. **Pravili in plošči
+cilja še ne delujejo**: potrebujejo razred histograma pri 1 s, ki ga prehod še nima nastavljenega.
 
 ## Analiza
 
@@ -101,6 +129,9 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
   preverijo imena in oznake. Cena: popravek modula je treba prenesti v vse repozitorije.
 - **Keycloakove in Traefikove metrike take, kot so.** Oba jih imata vgrajene, zato ju ni treba ovijati. Cena: imena so
   druga, zato imata na pregledu svojo vrstico, izbira storitve in opozorilo na napake pa zanju ne veljata.
+- **Cilj na prehodu.** Merimo to, kar doživi uporabnik, ne vsake storitve posebej. Opozorilo na hitrost porabe
+  proračuna z dvema oknoma ujame hud izpad hitro in počasno slabšanje pozneje, kratek sunek pa ga ne sproži. Cena:
+  prehod, ki ne teče, ne šteje ničesar in tega pravili ne vidita.
 - **En strežnik Prometheus** brez operatorja (Prometheus Operator) in brez dolgoročne hrambe: zadošča za eno gručo in
   porabi manj pomnilnika. Cena: brez visoke razpoložljivosti nadzora.
 - **Optimizacija.** Postopek: obremenitev z orodjem k6 pred in po spremembi (na primer 20 zahtev na sekundo, 10 minut,
@@ -116,6 +147,8 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
   `tests/web/tenant-creation-metrics.test.ts` v tenants in `tests/adapters/trading-metrics.test.ts` v trading.
 - observability: `scripts/alert-rules.py` pravila opozoril v vsakem pull requestu preizkusi z orodjem `promtool` na
   izmišljenih nizih.
+- AKS, 26. 12. 2026: po namestitvi so odgovorili Grafana, Prometheus, Loki in Tempo, Prometheus pa uspešno zajema vsaj en cilj.
+  Ta preizkus ne pove, ali zajema metrike vseh storitev.
 - Merilniki bazena na pravem PostgreSQL z bazenom ene povezave: povezava zasedena, čakanje nanjo, spet prosta
   (integracijski testi tenants, payments in audit).
 - identity: integracijski test na pravem Keycloaku preveri metrike s histogrami na vratih za upravljanje in nikjer
@@ -126,11 +159,12 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
 
 ## Omejitve in naslednji koraki
 
-1. Namestitev observability v AKS, obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež
+1. Pregledati metrike in nadzorne plošče v AKS, nato obremenitev in izvedba optimizacije z rezultati pred in po njej (p95, p99, delež
    napak). Poraba pomnilnika ob prvem vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
-2. Plošči in opozorili za cilj uspešnih zahtev potrebujejo Traefikov razred trajanja pri eni sekundi. Prehod ga še ne
-   nastavi, zato bodo do takrat prazni.
+2. Prehod naj nastavi razred histograma pri 1 s (`metrics.prometheus.buckets`). Do takrat sta plošči cilja za zahteve prazni,
+   opozorili pa molčita.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.
-4. Ustvarjanje organizacij ima opozorili, svoje plošče pa še ne.
+4. Ustvarjanje organizacij ima opozorili, svoje plošče pa še ne. Plošč nimajo niti lastni števci storitev (pologi, posli,
+   samodejno zapiranje, projekcije, postavljanje ponudb).
 5. Podov Traefika ne izbere nobena NetworkPolicy, zato do vrat 9464 pride vsak pod v gruči. Politika zanje bi morala
    spustiti `web` in `websecure` od povsod in 9464 iz `monitoring`.
