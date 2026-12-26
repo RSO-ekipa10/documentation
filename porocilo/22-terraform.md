@@ -10,9 +10,9 @@ Uporabite Terraform za avtomatizacijo namestitve infrastrukture v oblak.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| Konfiguracijske datoteke za potrebne vire | ✓ | `envs/prod` v repozitoriju [infrastructure](https://github.com/RSO-ekipa10/infrastructure): skupina virov in gruča AKS (`cluster.tf`), identiteta in vlogi (`azure.tf`), nastavitve GitHub (`github.tf`) |
+| Konfiguracijske datoteke za potrebne vire | ✓ | `envs/prod` v repozitoriju [infrastructure](https://github.com/RSO-ekipa10/infrastructure): skupina virov in gruča AKS (`cluster.tf`), identiteta in vlogi (`azure.tf`), aplikacija funkcij za izvoz (`functions.tf`), nastavitve GitHub (`github.tf`) |
 | Moduli za ponovno uporabo | ✓ | `modules/github-oidc`, uporabljen v `envs/prod` in `envs/test` |
-| `terraform plan` in `apply` za spremembe | ✓ | prvi `apply` za RSO-ekipa10 izveden 23. 12. 2026, prevzem gruče 26. 12. 2026, oba po pregledanem načrtu |
+| `terraform plan` in `apply` za spremembe | ✓ | prvi `apply` za RSO-ekipa10 izveden 23. 12. 2026, prevzem gruče in aplikacija funkcij 26. 12. 2026, vsi po pregledanem načrtu |
 
 ## Kaj smo naredili
 
@@ -27,7 +27,9 @@ Ena korenska konfiguracija (`envs/prod`) upravlja dvoje:
 Prvi `apply` je bil izveden 23. decembra 2026: 17 virov prevzetih, 75 dodanih, 15 spremenjenih, 0 izbrisanih. Od
 takrat se `main` teh petnajstih repozitorijev spremeni samo s pull requestom z zelenim preverjanjem. 26. decembra 2026 je
 Terraform prevzel še skupino virov in gručo, ki smo ju na začetku projekta naredili ročno: 2 vira prevzeta, nič dodanega,
-spremenjenega ali izbrisanega. Aplikacija je medtem delovala.
+spremenjenega ali izbrisanega. Aplikacija je medtem delovala. Isti dan je Terraform iz nič naredil še vse, kar potrebuje
+[izvoz revizijske sledi](16-serverless-funkcija.md) zunaj gruče: skupino virov, aplikacijo funkcij z načrtom Flex Consumption,
+shrambo, identiteto in dnevnike z dnevno omejitvijo.
 
 Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organizacijo.
 
@@ -88,6 +90,8 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
   števila, ki jih README napove za prvi načrt.
 - **Prevzem gruče**, 26. 12. 2026: `Apply complete! Resources: 2 imported, 0 added, 0 changed, 0 destroyed.` Pred tem je
   načrt pokazal enaka števila ([infrastructure #8](https://github.com/RSO-ekipa10/infrastructure/pull/8)).
+- **Aplikacija funkcij**, 26. 12. 2026: `Apply complete! Resources: 11 added, 0 changed, 0 destroyed.` Dvajset minut pozneje je
+  `deployments` vanjo [namestil kodo](https://github.com/RSO-ekipa10/deployments/actions/runs/51989786536) in izvoz je deloval.
 - **Učinek v Azure:** [zagon `rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51325714912) se je z
   novo identiteto prijavil in prebral stanje gruče.
 - **Prijava v rabi:** [vklop](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) je z njo v gručo namestil
