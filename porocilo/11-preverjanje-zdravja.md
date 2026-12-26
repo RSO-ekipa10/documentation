@@ -69,5 +69,5 @@ sonde svojih uradnih slik.
 
 ## Omejitve in naslednji koraki
 
-- Izpad baze med delovanjem v AKS je trajal približno 10 s ([13](13-izolacija-in-toleranca-napak.md#dokazi)); daljšega še nismo
+- Izpad baze med delovanjem v AKS je trajal do 14 s ([13](13-izolacija-in-toleranca-napak.md#dokazi)); daljšega še nismo
   preizkusili.

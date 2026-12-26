@@ -200,6 +200,18 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   sekundo odprl stran in vprašal markets za deljeni trg, kar potrebuje bazo. Baze ni bilo približno 10 s. Od 264 vprašanj jih je
   12 dobilo `500`, druga pravi odgovor, najpočasnejša po čakanju; stran je odgovorila na vseh 264. Storitev se je z bazo povezala
   sama. Teh dvanajst odgovorov bi moralo biti `503` z `Retry-After`, kot to delajo tenants, payments in audit.
+- **Namerni izpad v AKS**, 26. 12. 2026. Izbrisali smo pod baze, medtem ko je obiskovalec dvakrat na sekundo iskal deljeni trg:
+
+  | Ura | Dogodek |
+  |---|---|
+  | 12.41.31 | pod PostgreSQL izbrisan |
+  | 12.41.34 | obiskovalec prvič dobi `500` |
+  | 12.41.45 | nov pod teče na istem disku |
+  | 12.41.48 | spet pravilni odgovori, prvi po čakanju 2,2 s |
+
+  Obiskovalec je napake videl 14 s. Ukrepati ni bilo treba: Kubernetes je pod postavil znova, storitve so se povezale same in
+  vse so ostale pripravljene. Kar moramo popraviti, je odgovor: markets javi `500`, kot da je pokvarjena sama, pravilen pa je
+  `503` z `Retry-After`.
 - **Dve različici spletne strani hkrati.** Med posodobitvijo strežeta stari in novi pod. Dokument našteje datoteke svoje
   različice (`/assets/index-<hash>.js`), naslednja zahteva brskalnika pa lahko pride do poda druge različice, ki je nima. Stran je
   takrat ostala prazna, brskalnik pa si je odgovor `404` zapomnil. Zdaj pod datoteko, ki je nima, poišče pri sosedih, odgovora o

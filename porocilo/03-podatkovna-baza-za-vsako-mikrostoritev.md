@@ -70,6 +70,8 @@ payment-provider, web, prehod) baze nimajo.
 - Preizkus po namestitvi charta `database` se prijavi kot vsaka vloga in preveri, da odpre samo svojo bazo. Prestal ga je
   tudi ob prvi namestitvi v AKS ([8](08-namestitev-v-oblak.md)).
 - `scripts/test-setup.sh` v repozitoriju database preveri postavitev vlog in baz na pravem strežniku.
+- **Obnova v AKS**, 26. 12. 2026: kopija vseh baz (188 KB) je nastala v 10 s, baza `tenants` je bila iz nje obnovljena poleg
+  žive v 0,9 s, število vrstic se je ujemalo v vseh šestih tabelah.
 - `scripts/test-backup.sh` na strežniku v Dockerju naredi kopijo, jo obnovi v prazen strežnik in primerja podatke,
   lastnike in pravice; neuspešna kopija ne izbriše dobrih. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.
@@ -81,7 +83,7 @@ payment-provider, web, prehod) baze nimajo.
 ## Omejitve in naslednji koraki
 
 - Kopije so v isti gruči kot podatki; kopije zunaj nje (Blob Storage) še ni.
-- Obnova iz kopije je preizkušena v Dockerju, v AKS še ne.
+- V AKS je preizkušena obnova ene baze poleg žive; obnova celega strežnika in ene organizacije le v Dockerju.
 - Neuspela kopija izklopa ne ustavi, ker disk s podatki ostane; zagon se konča rdeče.
 - Ena replika strežnika: ob ponovnem zagonu poda so storitve nekaj sekund brez baze (sonde pripravljenosti jih
   medtem umaknejo iz prometa).
