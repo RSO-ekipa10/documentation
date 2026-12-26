@@ -57,8 +57,8 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
   nizov, organizacijo pa lahko ustvari vsak.
 - **Napake in trajanje.** Napake so vrednosti `status_code` od 400 naprej. Trajanje teče od prihoda zahteve do konca
   odgovora, skupaj s preverjanjem žetona. Klicev gRPC v trading ti nizi ne štejejo.
-- **Bazen povezav** se prebere ob vsakem zajemu. Čakajoči odjemalci nad 0 pomenijo, da zahteve čakajo na povezavo:
-  bazen (5 povezav na pod) je ozko grlo ali pa povezave držimo predolgo.
+- **Bazen povezav** se prebere ob vsakem zajemu. Čakajoči odjemalci nad 0 pomenijo, da zahteve čakajo na povezavo: bazen
+  (5 povezav na pod, v trading 4) je ozko grlo ali pa povezave držimo predolgo.
 - **Ustvarjanje organizacij.** tenants šteje ustvarjene organizacije in zavrnitve po razlogu (nepotrjen naslov,
   ustavljeno ustvarjanje, preveč v zadnji uri, preveč na uporabnika, zasedeno ime). Vsak razlog obstaja od začetka z
   vrednostjo 0, zato je hitrost zavrnitev definirana pred prvo zavrnitvijo.
@@ -108,11 +108,15 @@ zato je opozorilo vidno le kot *Firing*.
 | proračun napak hitro gori | hitrost porabe nad 14,4 v zadnji uri in zadnjih 5 minutah |
 | proračun napak gori | hitrost porabe nad 6 v zadnjih 6 urah in zadnjih 30 minutah |
 
+**Sprememba pravil.** Grafana pravila prebere samo ob zagonu. Njen pod zato nosi anotacijo s kontrolno vsoto datoteke
+`helm/alerting/rules.yaml`: ko se pravila spremenijo, Argo CD zamenja pod in nova veljajo, ko je pripravljen. Vsoto
+zapišemo ročno, `chart-ci` pa zavrne pull request, v katerem se ne ujema z datoteko.
+
 **Cilj za zahteve.** 99 % zahtev skozi prehod uspe v 1 sekundi, v obdobju 30 dni. Zahteva je dobra, če Traefik odgovori
 s statusom pod 500 v največ 1 s; 4xx je napaka klicatelja. Hitrost porabe (burn rate) je delež slabih zahtev, deljen z
-dovoljenim 1 %: pri 1 proračun traja natanko 30 dni. Zadnji dve pravili merita to hitrost in molčita, kadar je v
-daljšem oknu manj kot 100 zahtev. 30-dnevne vrednosti ne merimo, ker Prometheus hrani tri dni. Traefikov histogram
-privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
+dovoljenim 1 %: pri 1 proračun traja natanko 30 dni. Zadnji dve pravili merita to hitrost in molčita, kadar je v daljšem
+oknu manj kot 100 zahtev. 30-dnevne vrednosti ne merimo, ker Prometheus hrani tri dni. Traefikov histogram privzeto nima
+razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
 [gateway #12](https://github.com/RSO-ekipa10/gateway/pull/12)).
 
 ## Analiza
@@ -140,6 +144,11 @@ privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`
   ene poti tega ne pokaže: počasno je bilo število klicev, ne klic. Večja stran je cenejša od dodatnega pomnilnika,
   predpomnilnika ali vzporednega branja, ki zaradi kazalcev niti ni mogoče. Cena: ena stran je večja (380 KiB namesto 76)
   in traja dlje.
+- **Obremenitev.** Skripta [`load/phases.js`](https://github.com/RSO-ekipa10/observability/blob/main/load/phases.js) za
+  orodje k6 gre skozi prehod kot uporabniki dveh organizacij: večinoma bere trge, portfelj in ponudbe, v eni od 50
+  ponovitev kupi za 1 kredit. Deset navideznih uporabnikov minuto narašča, pet minut drži in minuto upada. Meritev
+  spodleti, če je neuspelih več kot 1 % zahtev ali če p95 preseže 500 ms. Več uporabnikov z enega naslova ne pomaga:
+  prehod trading omeji na 10 zahtev na sekundo na naslov, nad tem bi merili odgovore `429`.
 
 ## Dokazi
 
@@ -197,8 +206,8 @@ privzeto nima razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`
 
 ## Omejitve in naslednji koraki
 
-1. Obremenitev celotne aplikacije v AKS in iskanje naslednjega ozkega grla. Poraba pomnilnika ob prvem
-   vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
+1. Skripte za obremenitev celotne aplikacije še nismo pognali, zato naslednjega ozkega grla še ne poznamo. Poraba
+   pomnilnika ob prvem vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
 2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.
 4. Ustvarjanje organizacij ima opozorili, svoje plošče pa še ne. Plošč nimajo niti lastni števci storitev (pologi, posli,

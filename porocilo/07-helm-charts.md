@@ -71,6 +71,11 @@ Azure.
   repliko najprej zažene novi pod. Traefik dobi isto prek vrednosti uradnega charta, enako dve repliki imata markets in
   trading ([13](13-izolacija-in-toleranca-napak.md)). Na majhnem vozlišču tretji pod med posodobitvijo ne bi imel
   prostora ([23](23-api-gateway.md)).
+- **Samodejno skaliranje.** Chart market-data v produkciji doda HorizontalPodAutoscaler z enim do dvema podoma. Cilj je
+  120 % rezerviranega procesorja, torej 30 tisočink jedra na pod: drugi pod se zažene, ko prvi porabi več kot približno
+  33 tisočink, in se ustavi, ko je pet minut dovolj eden. Deployment takrat nima števila replik, da ga Argo CD ne vrača
+  nazaj. Več kot dveh podov ne dopuščajo povezave do baze. audit se skalira po zaostanku dogodkov
+  ([18](18-event-streaming.md)).
 - **Podatki preživijo napako v Gitu.** Pri `database`, `broker` in `observability` Argo CD objektov nikoli ne izbriše,
   tudi če kdo odstrani njihovo datoteko z različico. V lokalnem preizkusu sta po odstranitvi aplikacije `database`
   strežnik in njegov disk ostala.
@@ -87,6 +92,9 @@ Azure.
 - **Uradni charti kot odvisnosti** namesto lastnih manifestov za NATS ali Loki: posodobitev je sprememba različice v
   `Chart.yaml`, mi pa vzdržujemo le svoje vrednosti. Odvisnosti so pripete na točno različico in shranjene v
   repozitoriju, zato cevovod ne potrebuje omrežja zanje.
+- **Procesor kot merilo za market-data.** Njeno delo so branja, ta pa porabijo procesor; zaostanek dogodkov tega ne bi
+  pokazal. Cena: pri enem podu posodobitev brez dodatnega poda (`maxSurge: 0`) za nekaj sekund ustavi branje cen, drugi
+  pod pa lahko čaka na novo vozlišče.
 - **Shema vrednosti** stane nekaj vrstic JSON, prepreči pa napake, ki bi se sicer pokazale šele v gruči.
 
 ## Dokazi
@@ -112,4 +120,6 @@ Azure.
 
 ## Omejitve in naslednji koraki
 
+- Skaliranje market-data preverjajo testi charta (`tests/chart.test.ts`), v gruči pod obremenitvijo ga še nismo
+  preizkusili.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.

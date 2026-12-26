@@ -50,9 +50,9 @@ storitev ne pozna Lokija ali Fluent Bit.
 - **Kaj v sledeh ni.** Sled nima vrednosti iz stavkov SQL, naslovov URL, glav in id-jev uporabnikov.
 - **Ko Loki ne odgovarja,** Fluent Bit neposlane dnevnike shrani na disk vozlišča (do 100 MB) in jih pošlje pozneje.
 - **Opozorilo.** Grafana vsako minuto izvede poizvedbo
-  `sum(count_over_time({namespace="prod"} |= "WithdrawalFailed" [5m]))` in sproži opozorilo, ko v zadnjih petih
-  minutah najde vsaj eno vrstico. payments ob neuspelem izplačilu zapiše vrstico `warn`, ki se začne z `WithdrawalFailed`,
-  zato opozorilo ni odvisno od dnevnikov drugih storitev. Opozorilo gre na kontaktno točko po e-pošti; ujemajoče vrstice
+  `sum(count_over_time({namespace="prod", app="payments"} |= "WithdrawalFailed" [5m]))` in sproži opozorilo, ko v
+  zadnjih petih minutah najde vsaj eno vrstico. payments ob neuspelem izplačilu zapiše vrstico `warn`, ki se začne z
+  `WithdrawalFailed`, pravilo pa bere samo njene vrstice. Opozorilo gre na kontaktno točko po e-pošti; ujemajoče vrstice
   so tudi zadnja plošča nadzorne plošče *Chance / Logs*.
 
 ## Analiza
@@ -113,10 +113,11 @@ storitev ne pozna Lokija ali Fluent Bit.
 ## Omejitve in naslednji koraki
 
 - Posneti nadzorno ploščo z dnevniki prave obremenitve.
-- **Lažno opozorilo.** Opozorilo `WithdrawalFailed` se je v AKS 26. 12. 2026 sprožilo, čeprav ni spodletelo nobeno izplačilo.
-  trading ob zagonu v dnevnik zapiše imena dogodkov, ki jih bere, med njimi tudi to, pravilo pa je besedo iskalo v
-  dnevnikih vseh storitev. Popravljeno pravilo ([observability #14](https://github.com/RSO-ekipa10/observability/pull/14)) bere
-  samo vrstice storitve payments. Grafana pravila prebere le ob zagonu, zato v gruči velja šele po njenem ponovnem zagonu.
+- **Lažno opozorilo.** Opozorilo `WithdrawalFailed` se je v AKS 26. 12. 2026 sprožilo, čeprav ni spodletelo nobeno
+  izplačilo. trading ob zagonu v dnevnik zapiše imena dogodkov, ki jih bere, med njimi tudi to, pravilo pa je besedo
+  iskalo v dnevnikih vseh storitev. Popravljeno pravilo
+  ([observability #14](https://github.com/RSO-ekipa10/observability/pull/14)) bere samo vrstice storitve payments.
+  Grafana pravila prebere le ob zagonu, zato zdaj sprememba pravil zamenja njen pod ([20](20-zbiranje-metrik.md)).
 - markets, trading, market-data in market-maker sledi še nimajo, zato se sled pri njih prekine. Prehod jih zna pošiljati, a
   so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
 - Poraba pomnilnika in diska pri Tempu je ocena; v gruči je še nismo izmerili.

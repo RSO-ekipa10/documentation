@@ -40,11 +40,14 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
   do kod je prebral. Sporočilo bralec potrdi šele, ko je njegova sprememba v bazi potrjena skupaj z id dogodka v
   vhodni tabeli, zato ponovljena dostava ne spremeni ničesar.
   market-maker vhodne tabele nima (nima baze), spodaj.
+- **Dve repliki, en potrošnik.** Oba poda storitve markets ali trading bereta z istim trajnim potrošnikom, zato vsak
+  dogodek dobi samo eden; ponovitev, ki pride do drugega, zavrže vhodna tabela
+  ([13](13-izolacija-in-toleranca-napak.md)).
 - **market-data.** Trajni potrošnik `market-data` na tokovih `TENANTS`, `MARKETS` in `TRADING` bere od najstarejšega
-  sporočila, ki ga tok še hrani. Neuspelo sporočilo dobi znova čez 5 sekund, ob dvajsetem neuspehu pa ga shrani v
-  `shared.parked_events` in potrdi, da ne zadržuje drugih. Parkirana sporočila pokaže in ponovi `npm run parked`
-  (`--retry`). Vrstni red med objavitelji ni pomemben: če dogodek trga pride pred `TenantCreated`, storitev shemo naredi
-  takrat.
+  sporočila, ki ga tok še hrani. Neuspelo sporočilo dobi znova čez 5 sekund, ob dvajsetem neuspehu, če zanj ni kriva
+  nedosegljiva baza, pa ga shrani v `shared.parked_events` in potrdi, da ne zadržuje drugih. Parkirana sporočila pokaže
+  in ponovi `npm run parked` (`--retry`). Vrstni red med objavitelji ni pomemben: če dogodek trga pride pred
+  `TenantCreated`, storitev shemo naredi takrat.
 - **market-maker se odziva na dogodke.** Ob `MarketOpened` in ob vsakem `TradeExecuted` (nakup ali prodaja) znova
   prebere knjigo trga in zamenja ponudbe; `MarketClosed` in `MarketResolved` samo zapiše v dnevnik. Potrdi po
   obdelavi; po petem neuspehu zapiše napako in potrdi. Nov potrošnik dobi le nove dogodke, obstoječi pa preskoči
@@ -114,7 +117,8 @@ na particijo.
 
 ## Omejitve in naslednji koraki
 
-- Prometheus v AKS teče od 26. 12. 2026, metrik zaostanka v njem pa še nismo pregledali ([20](20-zbiranje-metrik.md)).
+- Prometheus v AKS od 26. 12. 2026 zajema tudi NATS ([20](20-zbiranje-metrik.md#dokazi)), vrednosti zaostanka pod
+  obremenitvijo pa v njem še nismo pregledali.
 - KEDA je vklopljena samo za prikaz: njeni podi rezervirajo petino procesorja enega vozlišča, za naš promet pa en pod zadošča.
 - En strežnik NATS: ob ponovnem zagonu so dogodki nekaj sekund nedostopni (počakajo v izhodnih tabelah). Gruča treh
   strežnikov bi to odpravila, a potrebuje tri vozlišča.
