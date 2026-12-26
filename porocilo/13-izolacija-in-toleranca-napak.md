@@ -140,6 +140,7 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 | bremenitev pri tradingu brez odgovora | izplačila ni; dvig čaka in opravilo vpraša znova | denar gre ven šele po potrjeni bremenitvi |
 | število novih organizacij na uporabnika | zavrne s `503`, ker brez baze nove organizacije ni | omejitev in zapis sta v isti transakciji |
 | `ORDERS_ENABLED` z neveljavno vrednostjo | obdrži prejšnjo; ob zagonu ustavi naročila | tipkarska napaka ne sme sprostiti ustavljenega trgovanja |
+| datoteka zastavic, ki manjka ali je neveljavna | velja zadnja veljavna; ob zagonu privzete vrednosti (pologi in izplačila dovoljeni) | pokvarjena datoteka ne sme ustaviti plačil, ki delujejo |
 | `AUTO_CLOSE_ENABLED` z neveljavno ali prazno vrednostjo | samodejno zapiranje izklopi in zapiše napako; ob zagonu se storitev z neveljavno vrednostjo v okolju ne zažene | kdor spreminja stikalo, ga praviloma želi ustaviti |
 | vračila trga INVALID, ki se s knjigo ne izidejo | ne spremeni ničesar, dogodek se odloži med parkirane | vračilo ne sme ustvariti ali uničiti kreditov |
 | objava dogodka, revizijska sled, metrike, dnevniki | spusti; dogodek počaka v izhodni tabeli | uporabnik zaradi njih ne sme čakati |
