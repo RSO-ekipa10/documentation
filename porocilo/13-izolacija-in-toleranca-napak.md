@@ -215,7 +215,23 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 - **Dve različici spletne strani hkrati.** Med posodobitvijo strežeta stari in novi pod. Dokument našteje datoteke svoje
   različice (`/assets/index-<hash>.js`), naslednja zahteva brskalnika pa lahko pride do poda druge različice, ki je nima. Stran je
   takrat ostala prazna, brskalnik pa si je odgovor `404` zapomnil. Zdaj pod datoteko, ki je nima, poišče pri sosedih, odgovora o
-  manjkajoči datoteki pa brskalnik ne shrani ([web #21](https://github.com/RSO-ekipa10/web/pull/21)).
+  manjkajoči datoteki pa brskalnik ne shrani ([web #21](https://github.com/RSO-ekipa10/web/pull/21)). Med naslednjo posodobitvijo v
+  AKS, 26. 12. 2026, je bilo od 1000 odprtih strani praznih dvoje, obe z odgovorom prehoda (`502` in `504`) v trenutku, ko se je
+  stari pod ustavil; `404` ni bilo več. Stari pod torej ugasne prehitro, kar še popravljamo.
+- **Napaka, ki je sonde niso opazile**, AKS, 26. 12. 2026. Nova različica storitve audit je odgovarjala na zahteve, dogodkov pa ni
+  brala: obstoječim porabnikom v NATS je hotela dati novo nastavitev z ukazom, ki obstoječega porabnika zavrne. Odkril jo je naš
+  test celotne aplikacije, ker v dnevniku ni našel dogodka, ki ga je ravno povzročil.
+
+  | Ura | Dogodek |
+  |---|---|
+  | 13.04 | nova različica teče, bralci dogodkov dobivajo zavrnitve |
+  | 14.14 | test celotne aplikacije: 40 od 41 preverjanj, v dnevniku manjka dogodek |
+  | 14.25 | popravek združen ([audit #18](https://github.com/RSO-ekipa10/audit/pull/18)) |
+  | 14.28.21 | popravljena različica zapiše vseh 19 zamujenih dogodkov v 0,2 s |
+  | 14.29 | 41 od 41 preverjanj, veriga dnevnika veljavna (213 vnosov) |
+
+  Izgubljen ni noben dogodek: tok jih hrani 30 dni, porabnik pa nadaljuje tam, kjer je ostal. Testi napake prej niso opazili, ker
+  se je vsak začel s praznim posrednikom; novi se začne s porabniki, ki jih je naredila prejšnja različica.
 - Testi odklopnikov, ponovnih poskusov in časovnih omejitev z lažno uro; integracijski testi ponovljene dostave na
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine
