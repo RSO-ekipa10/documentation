@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 5 | ✓ narejeno; strani, ki uporablja GraphQL, v AKS še nismo preizkusili |
+| ne | 5 | ✓ narejeno |
 
 ## Zahteva
 
@@ -102,6 +102,8 @@ vmesnik prek GraphQL bere pregled trgov, drugod pa REST.
   storitve payments za bremenitev privzeto uporablja gRPC.
 - market-data v AKS, 26. 12. 2026: cena in zgodovina sta bili prek REST in GraphQL enaki
   ([8](08-namestitev-v-oblak.md#dokazi)).
+- Pregled trgov v AKS, 26. 12. 2026: stran `/market-data` je v brskalniku poslala dve poizvedbi GraphQL, obe z odgovorom
+  `200`, narisala potek cene DA od 0,60 do 0,63 in pokazala isto ceno 0,63 kot REST.
 - web: `tests/market-data-graphql.test.ts` in `tests/market-data-page.test.tsx` poizvedbi izvedeta nad kopijo sheme, z
   istimi omejitvami kot storitev.
 - payments: `tests/adapters/trading-grpc-client.test.ts` in `tests/adapters/trading-grpc-connection.test.ts`.
@@ -112,5 +114,4 @@ vmesnik prek GraphQL bere pregled trgov, drugod pa REST.
 ## Omejitve in naslednji koraki
 
 - Porazdelitve bremenitev med več podi v AKS še nismo preizkusili.
-- Strani s pregledom trgov v AKS še nismo preizkusili z brskalnikom.
 - Na novo dodan pod dobi prvo bremenitev šele, ko se konča ena od obstoječih povezav (izmerjeno 4 min 22 s).

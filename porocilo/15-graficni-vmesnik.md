@@ -186,6 +186,7 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - V AKS: avtomatiziran brskalnik je na javnem naslovu opravil celoten tok, od registracije do dviga, brez napake v naših
   skriptah (vse takratne strani na širini računalnika, prijava tudi na širini telefona;
   [8](08-namestitev-v-oblak.md#dokazi)).
+- Isti preizkus 26. 12. 2026 ob 22.35 je opravil tudi prodajo, grafikon cene in pregled trgov.
 
 Polog je potrjen na strani ponudnika in takoj viden v stanju:
 
@@ -197,6 +198,5 @@ Portfelj trgovca z odprtima položajema na obeh straneh trga:
 
 ## Omejitve in naslednji koraki
 
-- Prodaje, cen, pregleda trgov, novega portfelja, razrešitve z INVALID in deljenja prek vmesnika v AKS še nismo
-  preizkusili z brskalnikom.
+- Novega portfelja, razrešitve z INVALID in deljenja prek vmesnika v AKS še nismo preizkusili z brskalnikom.
 - Nakup z neznanim izidom je vezan na zavihek: v drugem zavihku ali po njegovem zaprtju ga trgovec preveri v portfelju.
