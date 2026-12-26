@@ -24,7 +24,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
 | ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED` in `ORDER_AMOUNT_MAX` (trading) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
-| zastavice funkcij | `deposits` in `withdrawals` (payments) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
+| zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
 ## Kako deluje
 
@@ -164,6 +164,16 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   njegov test predvideval, da ni izklopljeno še nič. Ob pravi napaki bi izklop odkrili kot neuporaben šele takrat.
 
   ![Denarnica med izklopom pologov](slike/pologi-ustavljeni.png)
+- **Nova funkcija najprej za eno organizacijo**, AKS, 26. 12. 2026. Pridružitev prek deljene povezave je bila v gruči, a izklopljena.
+  Uporabnica brez organizacije se je poskušala pridružiti prvi organizaciji, trgovec pa drugi:
+
+  | Dogodek | Čas | Prva organizacija | Druga organizacija |
+  |---|---|---|---|
+  | pred izdajo | 15.55.24 | `403 share_links_not_enabled` | `403 share_links_not_enabled` |
+  | [vključena za prvo](https://github.com/RSO-ekipa10/deployments/pull/15), združeno 15.56.12 | 15.56.51, po 39 s | pridružena | `403` |
+  | [vključena za vse](https://github.com/RSO-ekipa10/deployments/pull/16), združeno 16.04.18 | 16.05.36, po 78 s | | pridružen |
+
+  Kdor je bil član že prej, je prek povezave prišel noter ves čas. Različica storitve je bila vso pot ista, spremenila se je ena vrstica.
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
   nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
   ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.

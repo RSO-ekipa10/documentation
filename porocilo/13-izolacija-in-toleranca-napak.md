@@ -11,7 +11,7 @@ Zagotovite izolacijo mikrostoritev in odpornost na napake.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Circuit Breaker in Retry | ✓ | knjižnica cockatiel pri vseh klicih med storitvami in k ponudniku |
-| Sistem deluje ob napaki ene storitve | ✓ | tabela spodaj, prikaz z neuspešnim izplačilom |
+| Sistem deluje ob napaki ene storitve | ✓ | [prikaz v AKS](#dokazi): štiri storitve, vsaka pol minute brez podov |
 | Razlaga, kako izolacija zmanjša vpliv napak | ✓ | razdelek Analiza |
 
 ## Kaj smo naredili
@@ -212,6 +212,26 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   Obiskovalec je napake videl 14 s. Ukrepati ni bilo treba: Kubernetes je pod postavil znova, storitve so se povezale same in
   vse so ostale pripravljene. Kar moramo popraviti, je odgovor: markets javi `500`, kot da je pokvarjena sama, pravilen pa je
   `503` z `Retry-After`.
+- **Štiri storitve, ena za drugo brez podov**, AKS, 26. 12. 2026. Vsako smo za pol minute ustavili, medtem ko sta skrbnica in
+  trgovec vsake tri sekunde naredila osem stvari:
+
+  | Dejanje | brez payments | brez trading | brez markets | brez audit |
+  |---|---|---|---|---|
+  | odpre stran | ✓ | ✓ | ✓ | ✓ |
+  | člani organizacije | ✓ | ✓ | ✓ | ✓ |
+  | seznam trgov | ✓ | ✓ | `503` | ✓ |
+  | nakup delnic | ✓ | `503` | ✓ | ✓ |
+  | portfelj in stanje | ✓ | `503` | ✓ | ✓ |
+  | začetek pologa | `503` | ✓ | ✓ | ✓ |
+  | zahteva za dvig | `503` | `202`, nato `503` | ✓ | ✓ |
+  | revizijska sled | ✓ | ✓ | ✓ | `503` |
+  | vse spet deluje po zagonu | 5 s | 13 s | 8 s | 3 s |
+
+  Odpove natanko tisto, kar storitev sama dela, vse drugo teče enako hitro kot prej, zavrnitev pa pride v 0,1 s. Dvig brez tradinga pokaže
+  odklopnik: prvi zahtevi sta čakali do 3,6 s in bili sprejeti, za naslednjih šest je payments vedel, da je trading nedosegljiv, in jih je takoj
+  zavrnil. Sprejeta dviga sta se po vrnitvi izplačala, veriga dnevnika pa je bila sekundo po vrnitvi audita cela. Stran brez tradinga pokaže trg in namesto stanja »Balance unavailable«:
+
+  ![Stran trga, medtem ko trading ne teče](slike/brez-tradinga.png)
 - **Dve različici spletne strani hkrati.** Med posodobitvijo strežeta stari in novi pod. Dokument našteje datoteke svoje
   različice (`/assets/index-<hash>.js`), naslednja zahteva brskalnika pa lahko pride do poda druge različice, ki je nima. Stran je
   takrat ostala prazna, brskalnik pa si je odgovor `404` zapomnil. Zdaj pod datoteko, ki je nima, poišče pri sosedih, odgovora o
@@ -244,7 +264,5 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 ## Omejitve in naslednji koraki
 
-- Izpada storitve v AKS še nismo prikazali. Storitev je treba za prikaz umakniti v repozitoriju `deployments`: ročno
-  zmanjšanje na nič podov Argo CD razveljavi v nekaj sekundah.
 - Dve repliki še za trading in markets, da posodobitev ali izpad enega poda ne prekine prometa. Repliki prehoda sta lahko
   na istem vozlišču, ker chart tega ne prepove; izpad vozlišča bi takrat ustavil obe.
