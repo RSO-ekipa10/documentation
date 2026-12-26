@@ -203,9 +203,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 
 ## Omejitve in naslednji koraki
 
-1. **V Azure še ni preizkušeno:** vrnitev neuspele različice.
-2. **V AKS še ni pregledano:** podatki resničnih poslov v market-data, nadzorne plošče, zbrani dnevniki, opozorila po
+1. **V AKS še ni pregledano:** podatki resničnih poslov v market-data, nadzorne plošče, zbrani dnevniki, opozorila po
    e-pošti in skaliranje market-data in observability. Izmeriti je treba tudi, koliko procesorja in pomnilnika dodata.
-3. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
+2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
-4. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.
+3. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.

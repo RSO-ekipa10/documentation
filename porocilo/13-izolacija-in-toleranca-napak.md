@@ -110,7 +110,9 @@ naslednjem prehodu in ne ustavi drugih. Ključ `AUTO_CLOSE_ENABLED` zapiranje us
 `minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke ([23](23-api-gateway.md)).
 
 **Napaka v novi različici.** Stari podi strežejo, dokler novi niso pripravljeni, zato različica, ki se ne postavi,
-uporabnika ne doseže. Če spodleti, se samodejno vrne prejšnja ([6](06-cevovod-ci-cd.md)).
+uporabnika ne doseže. web, tenants in audit začnejo posodobitev z enim poskusnim podom, ki minuto dobiva le del zahtev.
+Če različica spodleti, se samodejno vrne prejšnja; v AKS smo to prikazali z namenoma pokvarjeno različico
+([6](06-cevovod-ci-cd.md#dokazi)).
 
 **Zagon vsega hkrati.** Gruča se ponoči ugasne ([8](08-namestitev-v-oblak.md)), zato se ob vklopu vse storitve
 zaženejo naenkrat, tudi pred bazo, posrednikom in Keycloakom. Storitev na odvisnost počaka ali se še enkrat zažene;
@@ -239,7 +241,9 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   takrat ostala prazna, brskalnik pa si je odgovor `404` zapomnil. Zdaj pod datoteko, ki je nima, poišče pri sosedih, odgovora o
   manjkajoči datoteki pa brskalnik ne shrani ([web #21](https://github.com/RSO-ekipa10/web/pull/21)). Med naslednjo posodobitvijo v
   AKS, 26. 12. 2026, je bilo od 1000 odprtih strani praznih dvoje, obe z odgovorom prehoda (`502` in `504`) v trenutku, ko se je
-  stari pod ustavil; `404` ni bilo več. Stari pod torej ugasne prehitro, kar še popravljamo.
+  stari pod ustavil; `404` ni bilo več. Stari pod je torej ugasnil prehitro. Zdaj pred ustavitvijo počaka pet sekund
+  ([web #24](https://github.com/RSO-ekipa10/web/pull/24)), in med naslednjo posodobitvijo ob 17.11 od 659 odprtih strani ni bila
+  prazna nobena.
 - **Napaka, ki je sonde niso opazile**, AKS, 26. 12. 2026. Nova različica storitve audit je odgovarjala na zahteve, dogodkov pa ni
   brala: obstoječim porabnikom v NATS je hotela dati novo nastavitev z ukazom, ki obstoječega porabnika zavrne. Odkril jo je naš
   test celotne aplikacije, ker v dnevniku ni našel dogodka, ki ga je ravno povzročil.
