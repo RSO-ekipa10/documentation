@@ -103,6 +103,8 @@ storitev ne pozna Lokija ali Fluent Bit.
 
   Na koncu iste sledi audit dogodek `DepositSucceeded` zapiše v revizijsko sled. Enako se v eni sledi vidi sprememba
   vloge člana: `PUT` v tenants traja 13 ms, objava dogodka čaka v izhodni tabeli do 262. milisekunde, zapis v audit traja 14 ms.
+- **Opozorilo iz dnevnikov v AKS**, 26. 12. 2026. Med [prikazom kompenzacije](13-izolacija-in-toleranca-napak.md#dokazi) je
+  payments prvo vrstico `WithdrawalFailed` zapisal ob 19.50.01, Grafana pa je opozorilo sprožila ob 19.50.10.
 - payments: dogodek, ki konča polog, ima id zahteve, ki je polog ustvarila, ne webhooka (`tests/web/webhook-api.test.ts`);
   id ostane isti od zahteve prek bremenitve do dogodka, ki konča dvig (`tests/usecases/provider-events.test.ts`), tudi
   ko polog konča ozadno opravilo (`tests/usecases/jobs.test.ts`); migracija doda stolpec obstoječim shemam
@@ -112,8 +114,9 @@ storitev ne pozna Lokija ali Fluent Bit.
 
 - Posneti nadzorno ploščo z dnevniki prave obremenitve.
 - **Lažno opozorilo.** Opozorilo `WithdrawalFailed` se je v AKS 26. 12. 2026 sprožilo, čeprav ni spodletelo nobeno izplačilo.
-  trading ob zagonu v dnevnik zapiše imena dogodkov, ki jih bere, med njimi tudi to, pravilo pa išče besedo v
-  dnevnikih vseh storitev. Omejiti ga je treba na vrstice storitve payments.
+  trading ob zagonu v dnevnik zapiše imena dogodkov, ki jih bere, med njimi tudi to, pravilo pa je besedo iskalo v
+  dnevnikih vseh storitev. Popravljeno pravilo ([observability #14](https://github.com/RSO-ekipa10/observability/pull/14)) bere
+  samo vrstice storitve payments. Grafana pravila prebere le ob zagonu, zato v gruči velja šele po njenem ponovnem zagonu.
 - markets, trading, market-data in market-maker sledi še nimajo, zato se sled pri njih prekine. Prehod jih zna pošiljati, a
   so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
 - Poraba pomnilnika in diska pri Tempu je ocena; v gruči je še nismo izmerili.

@@ -172,6 +172,17 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   njegov test predvideval, da ni izklopljeno še nič. Ob pravi napaki bi izklop odkrili kot neuporaben šele takrat.
 
   ![Denarnica med izklopom pologov](slike/pologi-ustavljeni.png)
+- **Ključ izvajanja brez ponovnega zagona v AKS**, 26. 12. 2026. `runtime.FORCE_PAYOUT_FAILURE` storitve payments smo
+  spremenili prek `apps/values.yaml` in nato nazaj:
+
+  | Dogodek | Čas |
+  |---|---|
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/21) z vrednostjo `"true"` združen | 19.49.00 |
+  | payments v dnevnik zapiše `The runtime configuration changed` | 19.49.46, po 46 s |
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/22), ki vrednost odstrani, združen | 20.07.14 |
+  | payments prevzame prejšnjo vrednost | 20.07.56, po 42 s |
+
+  Pod je ves čas isti. Kaj se je vmes dogajalo z dvigi, je v poglavju [13](13-izolacija-in-toleranca-napak.md#dokazi).
 - **Nova funkcija najprej za eno organizacijo**, AKS, 26. 12. 2026. Pridružitev prek deljene povezave je bila v gruči, a izklopljena.
   Uporabnica brez organizacije se je poskušala pridružiti prvi organizaciji, trgovec pa drugi:
 
@@ -189,7 +200,6 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 ## Omejitve in naslednji koraki
 
 - Skupna tabela parametrov vseh storitev v tem poročilu.
-- Spremembe ključa izvajanja in zamenjave skrivnosti v AKS še nismo preizkusili. Za prikaz načrtujemo neuspeli dvig in
-  povračilo, viden v spletnem vmesniku.
+- Zamenjave skrivnosti v AKS še nismo preizkusili.
 - Branje ključev storitve markets preverjajo testi (`tests/adapters/runtime-config.test.ts`, `tests/config.test.ts`),
   spremembe med delovanjem v gruči pa še nismo naredili.
