@@ -92,7 +92,11 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   ne tistega, ki je šele vpisan. Datoteka dobi ime, ki ga da funkcija, ali `audit-<organizacija>-<dan UTC>.<oblika>`,
   če ga brskalnik ne sme prebrati; datoteka, ki jo je skrajšala zgornja meja funkcije, se tako tudi imenuje, in
   datoteka, za katero tega ni mogoče vedeti, nikoli ne velja za celo. Ker naslov dobi žeton, ga Helm chart sprejme
-  le z `https`, `config.json` pa navaden `http` le za `localhost`. Brez nastavitve se stran ne spremeni.
+  le z `https`, `config.json` pa navaden `http` le za `localhost`. Brez nastavitve se stran ne spremeni. V AKS je nastavljen
+  od 26. 12. 2026.
+- **Izgubljen odgovor.** Zahteva lahko uspe, odgovor pa se na poti izgubi. Denarnica zato takrat ne trdi, da dviga ni bilo: napiše,
+  da izid še ni znan in da je isti znesek varno poslati še enkrat, ker ostane ključ `Idempotency-Key` isti. Tako je tudi pri
+  nakupu, prodaji in dejanjih skrbnika.
 - **Tipkovnica.** Obrazec ali vprašanje, ki nadomesti gumb, dobi fokus in ga ob preklicu, tipki Escape ali odgovoru
   vrne, zato fokus nikoli ne skoči na začetek strani.
 - **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, uradna slika nginx jo streže brez pravic root.
@@ -118,6 +122,9 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 
 ## Dokazi
 
+- **Izgubljen odgovor v AKS**, 26. 12. 2026. Program je v brskalniku dvignil 3 kredite in odgovor na poti prestregel: zahteva
+  je do storitve payments prišla, stran pa odgovora ni dobila. Isti znesek, poslan še enkrat, je vrnil prvi dvig in ne drugega;
+  stanje je bilo nižje za 3 kredite, ne za 6.
 - Testi strani, odjemalca API in prijave (Vitest, Testing Library), tudi preizkus, da prijava pošlje izziv S256.
   Vsak klic gre na lažni API (MSW), ki zahtevo in odgovor preveri proti kopijam pogodb storitev.
 - Registracija: `tests/oidc.test.ts` (parameter `prompt=create` na zahtevi za avtorizacijo), `tests/app.test.tsx` in

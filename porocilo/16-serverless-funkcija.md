@@ -125,7 +125,7 @@ funkcija   --GET /v1/audit?...&limit=500&cursor=...  isti žeton, X-Correlation-
   | 2000 vnosov | prej | 0 | 2914 | ni celih | ni celih |
   | 2000 vnosov | potem | 124 | 0 | 1624 ms | 4981 ms |
 
-  Pri prvi meritvi ozko grlo ni bila funkcija, ampak omejitev prehoda: zavrnil je 4062 zahtev, že prva zavrnjena stran pa je
+  Pri 26 vnosih p50 in p99 prve meritve vključujeta tudi zavrnjene. Pri prvi meritvi ozko grlo ni bila funkcija, ampak omejitev prehoda: zavrnil je 4062 zahtev, že prva zavrnjena stran pa je
   končala ves izvoz. Več instanc ali pomnilnika zato ne bi pomagalo. Funkcijo smo prilagodili dvakrat: zavrnjena stran
   [počaka na vrsto](https://github.com/RSO-ekipa10/audit-export/pull/8), stran pa ima
   [500 vnosov namesto 100](https://github.com/RSO-ekipa10/audit-export/pull/9). Pri drugi meritvi je prehod zavrnil le 65 zahtev in
