@@ -140,6 +140,7 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 | bremenitev pri tradingu brez odgovora | izplačila ni; dvig čaka in opravilo vpraša znova | denar gre ven šele po potrjeni bremenitvi |
 | število novih organizacij na uporabnika | zavrne s `503`, ker brez baze nove organizacije ni | omejitev in zapis sta v isti transakciji |
 | `ORDERS_ENABLED` z neveljavno vrednostjo | obdrži prejšnjo; ob zagonu ustavi naročila | tipkarska napaka ne sme sprostiti ustavljenega trgovanja |
+| datoteka zastavic, ki manjka ali je neveljavna | velja zadnja veljavna; ob zagonu privzete vrednosti (pologi in izplačila dovoljeni) | pokvarjena datoteka ne sme ustaviti plačil, ki delujejo |
 | `AUTO_CLOSE_ENABLED` z neveljavno ali prazno vrednostjo | samodejno zapiranje izklopi in zapiše napako; ob zagonu se storitev z neveljavno vrednostjo v okolju ne zažene | kdor spreminja stikalo, ga praviloma želi ustaviti |
 | vračila trga INVALID, ki se s knjigo ne izidejo | ne spremeni ničesar, dogodek se odloži med parkirane | vračilo ne sme ustvariti ali uničiti kreditov |
 | objava dogodka, revizijska sled, metrike, dnevniki | spusti; dogodek počaka v izhodni tabeli | uporabnik zaradi njih ne sme čakati |
@@ -195,6 +196,14 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   ([6](06-cevovod-ci-cd.md#dokazi)).
 - **Prva namestitev v AKS**, 25. 12. 2026: storitve so se zagnale pred bazo, payments se je znova zagnal trikrat, trading in
   Keycloak po enkrat, nato je bilo vse zdravo brez ročnega posega ([11](11-preverjanje-zdravja.md#dokazi)).
+- **Ponovni zagon baze v AKS**, 25. 12. 2026. Posodobitev je znova zagnala PostgreSQL, medtem ko je program od zunaj dvakrat na
+  sekundo odprl stran in vprašal markets za deljeni trg, kar potrebuje bazo. Baze ni bilo približno 10 s. Od 264 vprašanj jih je
+  12 dobilo `500`, druga pravi odgovor, najpočasnejša po čakanju; stran je odgovorila na vseh 264. Storitev se je z bazo povezala
+  sama. Teh dvanajst odgovorov bi moralo biti `503` z `Retry-After`, kot to delajo tenants, payments in audit.
+- **Dve različici spletne strani hkrati.** Med posodobitvijo strežeta stari in novi pod. Dokument našteje datoteke svoje
+  različice (`/assets/index-<hash>.js`), naslednja zahteva brskalnika pa lahko pride do poda druge različice, ki je nima. Stran je
+  takrat ostala prazna, brskalnik pa si je odgovor `404` zapomnil. Zdaj pod datoteko, ki je nima, poišče pri sosedih, odgovora o
+  manjkajoči datoteki pa brskalnik ne shrani ([web #21](https://github.com/RSO-ekipa10/web/pull/21)).
 - Testi odklopnikov, ponovnih poskusov in časovnih omejitev z lažno uro; integracijski testi ponovljene dostave na
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine

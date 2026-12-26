@@ -8,9 +8,10 @@ Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura,
 
 ## Zahteve
 
-Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 25. 12. 2026.
+Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 26. 12. 2026.
 
-Aplikacija je 25. 12. 2026 prvič tekla v oblaku (Azure AKS), brez market-data in observability, ki se še ne izdajata.
+Aplikacija je 25. 12. 2026 prvič tekla v oblaku (Azure AKS), dan pozneje pa smo v brskalniku preizkusili vse njene glavne
+tokove. Manjkata market-data in observability, ki se še ne izdajata.
 ✓ pomeni, da so minimalne zahteve izpolnjene in preizkušene: v AKS, kjer poglavje to navede, sicer s testi, v Docker
 Compose ali v lokalnem Kubernetesu. Javni naslov odgovarja samo, ko je gruča vklopljena. Kaj v AKS še ni preizkušeno, je
 našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).

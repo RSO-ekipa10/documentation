@@ -24,6 +24,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
 | ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED` in `ORDER_AMOUNT_MAX` (trading) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
+| zastavice funkcij | `deposits` in `withdrawals` (payments) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
 ## Kako deluje
 
@@ -50,6 +51,22 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 
   Argo CD spremeni le ConfigMap izvajanja, kubelet osveži priklopljeno datoteko, storitev jo prebere, pod se ne zažene
   znova in različica storitve ostane ista. Ročna sprememba v gruči ne obstane, ker jo Argo CD razveljavi.
+- **Zastavice funkcij.** Funkcijo, ki povzroča težave, izklopimo, ne da bi se vrnili na starejšo različico. payments vpraša, ali
+  sme v tej organizaciji začeti nov polog ali izplačilo; vpraša prek OpenFeature, odgovor pa izračuna v svojem procesu iz
+  datoteke v zapisu flagd, zato nobena zahteva ni odvisna od dodatne storitve. V `deployments` je izklop ena vrstica:
+
+  ```yaml
+  services:
+    payments:
+      flags:
+        deposits: off                                                      # za vse
+        withdrawals: { offFor: [0193f1c2-7a4e-7c3b-9d51-2f6a8b0c4e11] }    # samo za te organizacije
+  ```
+
+  Nov polog potem dobi `503` s kodo `deposits_paused` in `Retry-After`; že začeti pologi in izplačila se dokončajo. Vsaka
+  zastavica ima vrsto (`ops`, `release`, `experiment` ali `permission`) in lastnika, začasna pa še datum, do katerega mora iz
+  kode. Preverjanje v `deployments` zavrne zastavico brez lastnika ali po izteku datuma in ob vsaki spremembi preizkusi, da izklop
+  res pride do datoteke, ki jo bere payments.
 - **Skrivnosti.** Workflow `cluster` ob vklopu gruče organizacijsko skrivnost `PAYMENTS_ENV` (vrstice
   `KLJUČ=vrednost`) zapiše v Secret `payments-env`. Skrivnosti vidi samo repozitorij `deployments`, ne repozitoriji
   storitev. Ko se katera spremeni, isti workflow z izbiro `secrets` zapiše nove vrednosti, znova zažene samo storitve,
@@ -96,6 +113,9 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 - **Datoteka iz ConfigMap namesto konfiguracijskega strežnika.** Strežnik (na primer etcd ali Consul) bi bil še ena
   komponenta, ki mora teči, in še ena točka odpovedi. ConfigMap Kubernetes že ima, sprememba pa gre skozi Git in Argo CD
   kot vse ostalo. Cena: sprememba je pull request, ne en sam ukaz, zato pa ostane zapisano, kdo jo je naredil in kdaj.
+- **Zastavice brez svojega strežnika.** Strežnik zastavic (na primer Unleash) bi omogočil spremembo s klikom, bil pa bi še ena
+  komponenta, od katere bi bilo odvisno vsako plačilo. Datoteka v ConfigMap uporabi pot, ki jo storitev že ima, sprememba je
+  zapisana v Gitu, vmesnik OpenFeature pa ostane isti, če bi strežnik kdaj potrebovali.
 - **Skrivnosti ločeno.** Skrivnosti niso v vrednostih charta (javni repozitorij) in ne v stanju Terraforma; workflow
   `cluster` vsako vrednost zamaskira v svojem dnevniku. Kubernetes Secret je le kodiran, ne šifriran; varnejša
   nadgradnja je Azure Key Vault prek identitete delovne obremenitve.
@@ -130,6 +150,20 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 - AKS: workflow `cluster` je ob [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) iz
   organizacijskih skrivnosti naredil dvanajst objektov Secret v 31 sekundah; v dnevniku so samo njihova imena. Storitve so se
   z njimi in z javnimi naslovi iz cevovoda zagnale in prestale preizkus.
+- **Izklop funkcije v AKS**, 26. 12. 2026. Program je kot navaden uporabnik vsakih deset sekund začel nov polog.
+
+  | Dogodek | Čas |
+  |---|---|
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/10) s `deposits: off` združen | 11.55.54 |
+  | nov polog prvič dobi `503 deposits_paused` in `Retry-After: 300` | 11.56.47, po 53 s |
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/11), ki vrstico odstrani, združen | 12.05.31 |
+  | nov polog spet uspe | 12.06.18, po 47 s |
+
+  Vmes so izplačila delovala, ponovljena zahteva za polog, začet pred izklopom, pa je dobila isti odgovor kot prej. Pod storitve
+  payments se ni znova zagnal. Poskus je pokazal tudi napako: preverjanje v `deployments` je prvi pull request zavrnilo, ker je
+  njegov test predvideval, da ni izklopljeno še nič. Ob pravi napaki bi izklop odkrili kot neuporaben šele takrat.
+
+  ![Denarnica med izklopom pologov](slike/pologi-ustavljeni.png)
 - identity: testi poženejo `docker-entrypoint.sh` z nastavitvami, ki jih mora zavrniti (manjkajoča nastavitev,
   nastavitve pošte, ki bi odpovedale ob prvem sporočilu, naslov skrbnika platforme, ki ni naslov, njegovo uporabniško
   ime z `@`, manjkajoč odjemalec Google). Isto ime zavrne že shema vrednosti charta.

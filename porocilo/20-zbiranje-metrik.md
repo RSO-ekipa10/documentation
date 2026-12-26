@@ -35,6 +35,9 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
 | `db_pool_connections` | merilnik | `state`: `total` ali `idle` | storitve z bazo |
 | `db_pool_waiting_clients` | merilnik | brez | storitve z bazo |
 | `service_info` | merilnik, vedno 1 | `version`: commit, ki teče | tenants, audit, payment-provider |
+| `deposits_total`, `withdrawals_total` | števca | `outcome` | payments |
+| `credits_moved_total`, `flag_refusals_total` | števca | `direction`; `flag` | payments |
+| `outbox_oldest_event_age_seconds` | merilnik | brez | payments |
 | `tenants_created_total`, `tenant_creation_refused_total` | števca | `reason` pri zavrnitvah | tenants |
 | `trading_trades_total`, `trading_orders_refused_total` | števca | `kind` (nakup ali prodaja), pri zavrnitvah še `reason` in `market_status` | trading |
 | `markets_auto_close_total` | števec | `outcome` | markets |
@@ -57,6 +60,14 @@ Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero od
 - **Ustvarjanje organizacij.** tenants šteje ustvarjene organizacije in zavrnitve po razlogu (nepotrjen naslov,
   ustavljeno ustvarjanje, preveč v zadnji uri, preveč na uporabnika, zasedeno ime). Vsak razlog obstaja od začetka z
   vrednostjo 0, zato je hitrost zavrnitev definirana pred prvo zavrnitvijo.
+- **Kaj se zgodi z denarjem.** Zahteva lahko uspe, polog pa vseeno ne: uporabnik zapusti stran za plačilo ali pa ga ponudnik
+  zavrne. payments zato šteje izide pologov (`started`, `paid`, `expired`, `failed`) in izplačil (`requested`, `rejected`,
+  `paid`, `refunded`) ter prenesene kredite. Šteje po potrditvi transakcije, ki je izid določila, zato ponovljena zahteva ali
+  dogodek ne štejeta dvakrat. Veliko začetih in malo plačanih pologov pomeni pokvarjeno pot do plačila, čeprav so vse
+  zahteve uspele.
+- **Starost izhodne tabele.** `outbox_oldest_event_age_seconds` pove, koliko časa čaka najstarejši neobjavljen dogodek.
+  Praviloma je pod sekundo; ko raste, trading in audit o pologih ne izvesta ničesar. Prebere se iz baze ob vsakem
+  zajemu, zato raste tudi, ko obstane samo objavljanje.
 - **Keycloak** streže `/metrics` na vratih za upravljanje 9000, ob sondah zdravja, s svojimi imeni (Micrometer, na
   primer `http_server_requests_seconds`) in s histogrami trajanja zahtev. Vrata HTTP 8080 na `/metrics` odgovorijo
   `404`.
