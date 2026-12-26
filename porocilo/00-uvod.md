@@ -34,6 +34,22 @@ organizacijami uporabnik preklopi s ponovno prijavo.
    INVALID, če na vprašanje ni mogoče odgovoriti. Trading v isti transakciji izplača zmagovalne delnice, pri INVALID pa
    trgovcem vrne vplačano; ustvarjalec trga dobi, kar ostane.
 
+## Sistem od zunaj
+
+```mermaid
+flowchart LR
+  trader(["Trgovec"]) --> chance
+  admin(["Skrbnik organizacije"]) --> chance
+  operator(["Skrbnik platforme"]) --> chance
+  chance["<b>Chance</b><br/>napovedni trgi organizacij"]
+  chance -->|"plačila, izplačila; webhook nazaj"| provider["Plačilni ponudnik<br/>(simuliran)"]
+  chance -->|"prijava z računom Google"| google["Google"]
+  chance -->|"potrditev naslova, novo geslo"| mail["Poštni strežnik"]
+  github["GitHub in Docker Hub"] -->|"različice in slike"| chance
+```
+
+Vse, kar je znotraj polja Chance, je naše in teče v eni gruči Kubernetes; naslednji diagram ga odpre.
+
 ## Arhitektura
 
 ```mermaid
@@ -94,6 +110,23 @@ objavitelja k bralcu).
   jo prevzame ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Gruča teče samo, ko jo potrebujemo; aplikacija je v njej prvič
   tekla 25. 12. 2026, še brez market-data in observability ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).
 
+## Cilji kakovosti
+
+»Hitro« in »zanesljivo« se ne da preveriti, zato je vsak cilj zapisan kot dogodek z mejo. Zadnji stolpec je izmerjen v AKS
+26. 12. 2026.
+
+| Kaj se zgodi | V kakšnih razmerah | Kaj mora sistem narediti | Meja | Izmerjeno |
+|---|---|---|---|---|
+| pod baze izgine | obiskovalec vsake pol sekunde nekaj zahteva | vse storitve se povežejo same, brez posega | 60 s | 14 s ([13](13-izolacija-in-toleranca-napak.md#dokazi)) |
+| izide nova različica spletne strani | brskalniki stran ves čas odpirajo | stran se odpre v stari ali novi različici | 99 % odpiranj | 99,8 %, 998 od 1000 ([13](13-izolacija-in-toleranca-napak.md#dokazi)) |
+| dogodkov je več, kot jih en pod zapiše | 57 dogodkov na sekundo, podu omejen procesor | drugi pod se zažene sam in dnevnik dohiti | 1 min po zagonu poda | 48 s ([18](18-event-streaming.md#dokazi)) |
+| pologe je treba ustaviti | aplikacija je v uporabi | pologi stojijo, dvigi tečejo, nič se ne zažene znova | 2 min po združitvi | 53 s ([14](14-upravljanje-s-konfiguracijo.md)) |
+| razvijalec združi spremembo storitve | gruča teče | sprememba je preizkušena in v gruči | 10 min | mediana 3,2 min, največ 4,4 min ([6](06-cevovod-ci-cd.md#dokazi)) |
+| član ene organizacije zahteva vir druge | veljaven žeton, znan id | vir zanj ne obstaja | vedno `404` | `404` pri trgu, ponudbi in članih, dnevnik samo svoj ([8](08-namestitev-v-oblak.md#dokazi)) |
+| trg se razreši | nakupi na obeh straneh, financiranje skrbnika | krediti ne nastanejo in ne izginejo | razlika 0 | 0 ([8](08-namestitev-v-oblak.md#dokazi)) |
+
+Meje so naše in veljajo za aplikacijo te velikosti; sistem z resničnim denarjem bi imel strožje.
+
 ## Mikrostoritve
 
 | Storitev | Odgovornost | Podatki | Avtor |
@@ -119,7 +152,7 @@ objavitelja k bralcu).
 | [observability](https://github.com/RSO-ekipa10/observability) | Fluent Bit, Loki, Prometheus, Tempo in Grafana |
 | [audit-export](https://github.com/RSO-ekipa10/audit-export) | brezstrežniška funkcija za izvoz revizijske sledi |
 | [deployments](https://github.com/RSO-ekipa10/deployments) | kaj teče v gruči: različica vsake storitve, Argo CD, vklop in izklop gruče |
-| [infrastructure](https://github.com/RSO-ekipa10/infrastructure) | Terraform za prijavo v Azure in nastavitve organizacije GitHub, omejitve imenskega prostora `prod` |
+| [infrastructure](https://github.com/RSO-ekipa10/infrastructure) | Terraform za gručo, prijavo v Azure in nastavitve organizacije GitHub, omejitve imenskega prostora `prod` |
 | [.github](https://github.com/RSO-ekipa10/.github) | skupni cevovod CI/CD, profil organizacije, predloge |
 | documentation | ta dokumentacija |
 

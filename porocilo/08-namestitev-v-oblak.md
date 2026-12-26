@@ -175,6 +175,22 @@ Prehod je našel tri napake, ki jih testi posameznih storitev niso mogli videti,
 **Nova različica v delujoči gruči:** samodejna posodobitev storitve tenants, [6](06-cevovod-ci-cd.md#dokazi). Kaj je
 izdano, kaže [`apps/versions`](https://github.com/RSO-ekipa10/deployments/tree/main/apps/versions).
 
+## Ko kaj ne deluje
+
+Iz napak, ki smo jih v gruči ali pred njo res imeli:
+
+| Kaj vidimo | Vzrok | Kaj narediti |
+|---|---|---|
+| naslov aplikacije se ne odpre | gruča je ugasnjena; ugasne se sama štiri ure po vklopu in ponoči | workflow `cluster` z `on`, približno 10 minut |
+| po vklopu se storitve znova zaganjajo | baza ali Keycloak še nista pripravljena | nič, v nekaj minutah se postavijo same; stanje pokaže `cluster` s `status` |
+| `rollout` je rdeč | različica ni postala pripravljena ali je padla na preizkusu | vzrok je v povzetku zagona, prejšnja različica je že nazaj; popravek pride kot nova različica |
+| pod je pripravljen, dogodkov pa ne bere; v dnevniku `consumer already exists` | različica želi drugačne nastavitve porabnika, kot jih ima posrednik | `consumers.addOrUpdate` namesto `add`; zamujeni dogodki pridejo sami |
+| `kubectl get hpa` kaže `<unknown>` | strežnik metrik KEDA po vklopu še ni našel vodilnega operaterja | počakati do pet minut |
+| `503 identity_provider_unavailable` | storitev ne dobi ključev ali žetona od Keycloaka | preveriti pod `identity`; že izdani žetoni veljajo do svojega izteka, pet minut |
+| `403` na naslovu, ki se iz menija odpre | prehod to pot zapira | pravila poti v repozitoriju gateway |
+| `429` | preveč zahtev z enega naslova ali ene organizacije | počakati, kolikor pove `Retry-After` |
+| `terraform plan` ne more prebrati gruče | ustavljena gruča ne izda poverilnic | gručo vklopiti ali, za druge vire, `-refresh=false` |
+
 ## Omejitve in naslednji koraki
 
 1. **V Azure še ni preizkušeno:** vrnitev neuspele različice.
