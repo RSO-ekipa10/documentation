@@ -11,8 +11,8 @@ Razvijte grafični uporabniški vmesnik za aplikacijo.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | Ogrodje (React, Angular, Vue.js) | ✓ | React z Vite in TypeScriptom, repozitorij [web](https://github.com/RSO-ekipa10/web) |
-| Vsaj dve podstrani | ✓ | dvanajst strani, spodaj |
-| Komunikacija z mikrostoritvami prek REST | ✓ | REST prek API prehoda, na istem izvoru kot aplikacija |
+| Vsaj dve podstrani | ✓ | štirinajst strani, spodaj |
+| Komunikacija z mikrostoritvami prek REST | ✓ | REST prek API prehoda, na istem izvoru kot aplikacija; pregled trgov prek GraphQL ([17](17-graphql-in-grpc.md)) |
 
 ## Kaj smo naredili
 
@@ -21,8 +21,8 @@ API-je storitev skozi prehod. Meni in strani so odvisni od vloge v trenutni orga
 
 Na širokem zaslonu je meni stranska vrstica z izbiro organizacije, stanjem kreditov in vnosi po skupinah (trgovanje,
 organizacija, platforma, račun); na ozkem zaslonu se skrije za gumb. Denarnica in portfelj pokažeta številke kot
-ploščice, stran trga ima pas začetnih cen DA in NE ter ploščo za nakup. Slogi so v dveh datotekah CSS, za svetlo in
-temno temo in od širine telefona naprej, brez slogov v vrsticah.
+ploščice, stran trga ima ceni DA in NE, grafikon cene ter ploščo za nakup in prodajo. Slogi so v dveh datotekah CSS, za
+svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
 
 | Stran | Pot | Vloga | Kaj dela |
 |---|---|---|---|
@@ -30,14 +30,16 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 | Nova organizacija | `/organizations/new` | vsi | ustvari organizacijo; ustvarjalec postane skrbnik |
 | Pridruži se | `/join` | vsi | sprejme kodo vabila |
 | Organizacije | `/platform/tenants` | skrbnik platforme | seznam organizacij, ustavitev in ponovna aktivacija |
-| Vabila | `/admin/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom |
-| Člani | `/admin/members` | skrbnik organizacije | člani in sprememba vloge |
+| Vabila | `/organization/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom |
+| Člani | `/organization/members` | skrbnik organizacije | člani in sprememba vloge |
 | Revizijska sled | `/audit` | skrbnik organizacije | vnosi od najnovejšega, filter, podrobnosti vnosa, preverjanje verige, izvoz v datoteko |
 | Denarnica | `/wallet` | člani | stanje, polog, dvig |
 | Vrnitev s plačila | `/deposits/success`, `/deposits/cancelled` | člani | spremlja polog do končnega stanja |
-| Trgi | `/markets` | člani | seznam trgov; skrbnik ustvari osnutek |
-| Trg | `/markets/:id` | člani | podrobnosti, nakup DA ali NE; skrbnik odpre, zapre, razreši z DA ali NE |
-| Portfelj | `/portfolio` | člani | stanje, pozicije po trgih, financirani trgi |
+| Trgi | `/markets` | člani | seznam trgov s ceno DA in prometom, filter po stanju; skrbnik ustvari osnutek in določi, kdo sme trg deliti |
+| Trg | `/markets/:id` | člani | cena in njena zgodovina, nakup in prodaja delnic, povezave za deljenje; skrbnik odpre, zapre, razreši z DA, NE ali INVALID |
+| Pregled trgov | `/market-data` | člani | cena, njena sprememba in potek v 24 urah ali 7 dneh, po deset trgov |
+| Deljeni trg | `/share`, `/share/ready` | vsi, tudi brez prijave | kaj povezava pokaže o trgu, pridružitev organizaciji in pot do trga |
+| Portfelj | `/portfolio` | člani | stanje, pozicije s trenutno ceno in ocenjeno vrednostjo, zadnji posli, izplačila, financirani trgi |
 
 ## Kako deluje
 
@@ -65,9 +67,9 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - **Nova organizacija ali pridružitev.** Ko seznam članstev novo organizacijo vsebuje in Keycloak jo že pozna, seja sama
   preide vanjo in to pove. V ustavljeno organizacijo nikoli ne preide sama, ponudi le preklop. Medtem izbirnik
   organizacije ne začne svoje prijave, zato se prehod in izbirnik ne prehitevata.
-- **Ustavljena organizacija.** Gumbi za dejanja, ki jih storitve zavrnejo (nakup, nov trg, dejanja na trgu, vabila,
-  sprememba vloge), so izklopljeni z opombo, polog prav tako, ker pasica ustavljene organizacije obljubi le branje in
-  dvig. Branje, dvig in ponudba za nakup delujejo.
+- **Ustavljena organizacija.** Gumbi za dejanja, ki jih storitve zavrnejo (nakup, prodaja, nov trg, dejanja na trgu,
+  nove povezave za deljenje, vabila, sprememba vloge), so izklopljeni z opombo, polog prav tako, ker pasica ustavljene
+  organizacije obljubi le branje in dvig. Branje, dvig, ponudba za nakup ali prodajo in preklic povezav delujejo.
 - **Isti izvor.** Prehod streže aplikacijo na `/` in API-je na `/v1/...`, zato brskalnik ne potrebuje CORS, piškotki
   in žetoni pa ne gredo na drug izvor.
 - **Klici API.** En odjemalec doda žeton, prebere napake RFC 9457 in jih pokaže z razlogom in nasvetom (premalo
@@ -75,14 +77,44 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - **Nič ne čaka v nedogled.** Klic API ima 35 s (prehod odgovori po 30 s), izvoz 240 s, zahteva k ponudniku identitet in
   branje `config.json` 10 s; nato stran pove, kaj ni odgovorilo, in ponudi nov poskus. Stran, ki se pri izrisu pokvari,
   zamenja sporočilo, meni in druge strani delajo naprej.
-- **Denar.** Zneski pridejo v mikroenotah (1 kredit = 1 000 000) in se izpišejo s celoštevilsko aritmetiko, nikoli
-  prek števil s plavajočo vejico, z dvema decimalkama in zaokroženi navzdol, da nikoli ne kažejo več, kot je na
-  računu. Nakup pošlje ključ idempotentnosti in najvišjo povprečno ceno (ponudba + 1 %), zato trading nakup zavrne,
-  namesto da bi zaračunal več, če so se ponudbe vmes spremenile. Dvig teče eden naenkrat in vsak ostane na seznamu.
-- **Konec trgovanja.** Po času zaprtja trading ne sprejme nakupov, čeprav je trg v markets še za kratek čas odprt,
-  dokler ga storitev ne zapre ([13](13-izolacija-in-toleranca-napak.md)). Seznam, stran trga in portfelj zato pokažejo
-  *Trading ended*, stran trga skrije obrazec za nakup in pove, da trg zdaj zapre in razreši skrbnik (besedilo še ne
-  omenja samodejnega zapiranja). Razrešitve z INVALID aplikacija še ne ponuja, mogoča je prek API-ja.
+- **Denar.** Zneski pridejo v mikroenotah (1 kredit = 1 000 000) in se izpišejo s celoštevilsko aritmetiko, nikoli prek
+  števil s plavajočo vejico, z dvema decimalkama in zaokroženi navzdol, da nikoli ne kažejo več, kot je na računu. Dvig
+  teče eden naenkrat in vsak ostane na seznamu.
+- **Nakup in prodaja.** Oboje ima dva koraka: ponudba in potrditev. Trgovec kupi za cele kredite ali proda delnice, tudi
+  vse naenkrat. Zahteva nosi ključ idempotentnosti in mejo: nakup najvišjo povprečno ceno (ponudba + 1 %), prodaja
+  najmanjši izkupiček (ponudba - 1 %). Če so se ponudbe vmes spremenile, trading zato zavrne, stran pa pokaže novo
+  ponudbo. Kadar bot nima dovolj ponudb, obrazec pove, koliko je mogoče.
+- **Neznan izid.** Odgovor na nakup se lahko izgubi: povezava se prekine, prehod vrne `504` ali pa storitvi med
+  potrditvijo izgine baza (`503 database_unavailable`). Stran takrat ne trdi, da ni bilo kupljeno nič, ampak da izid še
+  ni znan. Znova prebere stanje in delnice ter ponudi isto zahtevo z istim ključem, ki se nikoli ne izvede dvakrat; šele
+  odgovor nanjo pove, ali je prva uspela. Nov trg ključa nima, zato skrbnik tam najprej pogleda osnutke, ki jih stran
+  znova prebere ([web #30](https://github.com/RSO-ekipa10/web/pull/30)).
+- **Osvežitev strani** ključa ne izgubi: shrani se v `sessionStorage` zavihka, še preden gre zahteva na pot, ločeno po
+  uporabniku, organizaciji in obrazcu, največ pet zahtev za en dan. Trgovec po osvežitvi dobi ponujeno isto naročilo z
+  isto mejo cene, da ga pošlje znova ali pozabi; v denarnici isti znesek konča prvi polog ali dvig. Vsebina se pred
+  uporabo preveri, brez delujoče shrambe pa ključ ostane v pomnilniku strani.
+- **Cene.** Seznam trgov, stran trga in portfelj berejo cene iz market-data prek REST. Grafikon je lasten SVG s črto od
+  0 do 1 kredita; bralnik zaslona dobi stavek, gumb pa odpre tabelo s številkami. Po poslu stran bere z njegovo številko
+  (`afterSequence`), zato starega stanja nikoli ne pokaže kot novega.
+- **Pregled trgov.** Vsakih deset trgov pride z dvema poizvedbama GraphQL: najprej trgi, nato vse njihove zgodovine
+  ([17](17-graphql-in-grpc.md)).
+- **Ko market-data ne odgovori,** trgovanje deluje naprej. Seznam po 5 sekundah pride iz markets, brez cen, in to pove.
+  Portfelj pokaže vse razen cen, na strani trga pa napako dobi samo plošča s ceno. V pregledu trgov zgodovina, ki
+  spodleti, ne skrije trga in njegove cene; znova se preberejo le manjkajoče.
+- **Portfelj.** Vrednost delnic je število delnic po trenutni ceni in se imenuje ocena, ker prodaja vzame ponudbe, ki so
+  takrat na voljo. Vsota je prikazana le, če je znana cena vsakega trga.
+- **Vodenje trga.** Skrbnik odpre, zapre in razreši trg, vsak korak po potrditvi. Pri INVALID potrditev razloži, da se
+  trg razveljavi in da vsak dobi vrnjeno, kar je vplačal, zmanjšano za izkupiček prodaj
+  ([12](12-event-sourcing-in-cqrs.md)).
+- **Deljenje trga.** Povezavo naredi, komur to dovoli pravilo trga: za člane, za izbrane e-poštne naslove ali za vse,
+  privzeto za en teden. Prikazana je enkrat, preklicati jo je mogoče kadarkoli. Žeton je v naslovu za znakom `#`
+  (`/share#<žeton>`), ki ga brskalnik strežniku nikoli ne pošlje. Aplikacija ga takoj odstrani iz naslova, pošilja samo
+  v telesu zahtev in ga med prijavo hrani v `sessionStorage` zavihka. Kdor še ni član, se lahko pridruži z enim gumbom,
+  nato mu stran odpre trg.
+- **Konec trgovanja.** Po času zaprtja trading ne sprejme nakupov in prodaj, čeprav je trg v markets še za kratek čas
+  odprt, dokler ga storitev ne zapre ([13](13-izolacija-in-toleranca-napak.md)). Seznam, stran trga in portfelj zato
+  pokažejo *Trading ended*, stran trga skrije obrazca za nakup in prodajo ter pove, da se trg zapre sam, razreši pa ga
+  skrbnik.
 - **Revizijska sled.** Filter (vrste dogodkov, od, do, glavni id, izvajalec, id korelacije) se preveri, preden se
   pošlje, in pošlje šele ob *Apply*. Podrobnosti vnosa pokažejo id-je, obe zgoščeni vrednosti in podatke dogodka.
   Preverjanje verige (`GET /v1/audit/verify`) teče samo na zahtevo, ker audit zanj prebere ves dnevnik; odgovor
@@ -117,6 +149,12 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   zaščite računov pa ostanejo na enem mestu ([24](24-iam-oauth2-oidc.md)). Cena: obrazec ima Keycloakov videz.
 - **Izklopljeni gumbi poleg zavrnitve storitve.** Storitve ustavitev organizacije uveljavijo same; vmesnik isto pravilo
   pokaže vnaprej, da uporabnik ne pošilja zahtev, ki bodo zavrnjene. Cena: pravilo je zapisano dvakrat.
+- **»Ne vemo« namesto »ni uspelo«.** Trgovec, ki bi po izgubljenem odgovoru prebral, da ni kupil ničesar, bi kupil še
+  enkrat. Zato stran loči zavrnitev od neznanega izida. Cena: za vsako kodo napake mora vedeti, ali je bila sprememba
+  lahko narejena.
+- **Cene iz bralnega modela, z rezervo.** Seznam iz market-data ima cene, a zaostaja za trenutek; markets je izvor, a
+  cen nima. Uporabimo oba, zato izpad bralnega modela vzame le cene.
+- **Lasten grafikon** namesto knjižnice: ena črta in nekaj oznak ne odtehtajo nove odvisnosti.
 - **Zaokroževanje navzdol.** Zaokrožen navzgor bi znesek lahko pokazal več, kot je na računu, in uporabnik bi zahteval
   dvig, ki ga storitev zavrne.
 
@@ -133,6 +171,11 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - Preklop organizacije: `tests/auth-context.test.tsx` in `tests/oidc.test.ts` (zavrnjen preklop z obnovljeno sejo in
   sporočilom, `invalid_scope`, katere napake se tiho obdržijo), `tests/organizations.test.tsx` (ena prijava, ko
   pridružitev prestavlja sejo).
+- Trgovanje: `tests/selling.test.tsx` (ponudba, meja, prodaja vseh delnic), `tests/unknown-outcome.test.tsx` (izgubljen
+  odgovor pri nakupu, prodaji in dejanjih skrbnika, isti ključ ob ponovitvi), `tests/price-chart.test.tsx`.
+- Pregled trgov: `tests/market-data-page.test.tsx` in `tests/market-data-graphql.test.ts`; lažni API poizvedbi izvede
+  nad kopijo sheme storitve in z njenimi omejitvami.
+- Deljenje: `tests/share-market.test.tsx` (vrste povezav, prikaz enkrat, preklic) in `tests/share-page.test.tsx`.
 - Izpadi: `tests/renewal.test.ts` in `tests/auth-context.test.tsx` (obnova seje med izpadom, konec samo ob zavrnitvi),
   `tests/api-client.test.ts` in `tests/config.test.ts` (časovne omejitve), `tests/page-boundary.test.tsx` (pokvarjena
   stran), `tests/wallet.test.tsx` (en dvig in en polog ob dvojnem kliku, isti ključ po izgubljenem odgovoru).
@@ -140,8 +183,9 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   in `tests/audit-export.test.tsx` (nastavitev, zahteva s filtrom in žetonom, ime datoteke, napake, fokus).
 - Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,
   `tests/portfolio.test.tsx`, `tests/balance.test.tsx`, `tests/organizations.test.tsx`.
-- V AKS: avtomatiziran brskalnik je na javnem naslovu opravil celoten tok, od registracije do dviga, brez napake v naših skriptah (vse
-  strani na širini računalnika, prijava tudi na širini telefona; [8](08-namestitev-v-oblak.md#dokazi)).
+- V AKS: avtomatiziran brskalnik je na javnem naslovu opravil celoten tok, od registracije do dviga, brez napake v naših
+  skriptah (vse takratne strani na širini računalnika, prijava tudi na širini telefona;
+  [8](08-namestitev-v-oblak.md#dokazi)).
 
 Polog je potrjen na strani ponudnika in takoj viden v stanju:
 
@@ -153,6 +197,6 @@ Portfelj trgovca z odprtima položajema na obeh straneh trga:
 
 ## Omejitve in naslednji koraki
 
-- Prodaja delnic: trading jo podpira ([12](12-event-sourcing-in-cqrs.md)), stran trga je še ne ponuja.
-- Trenutne cene na seznamu trgov ter cena in grafikon na strani trga (iz market-data). Seznam zdaj pride iz markets, brez
-  cen, pas na strani trga pa kaže začetni ceni.
+- Prodaje, cen, pregleda trgov, novega portfelja, razrešitve z INVALID in deljenja prek vmesnika v AKS še nismo
+  preizkusili z brskalnikom.
+- Nakup z neznanim izidom je vezan na zavihek: v drugem zavihku ali po njegovem zaprtju ga trgovec preveri v portfelju.

@@ -74,10 +74,11 @@ največ eno uro. Žeton z znanim ključem zato ne čaka in ni zavrnjen, dokler v
 
 **Spletni vmesnik.** Zahteva ima 35 s (nekaj več kot prehod), zahteva k ponudniku identitet 10 s. Podaljšanje seje se
 začne minuto pred iztekom žetona in se ob izpadu ponovi do petkrat; sejo konča samo zavrnitev. Stran, ki se pri izrisu
-pokvari, zamenja sporočilo, meni in druge strani delajo naprej.
-Neidempotenten klic se ne ponovi slepo: market-maker po neuspehu znova prebere knjigo, ker so cene morda zastarele.
-Omejitev prehoda (30 s) je daljša od proračuna vsake storitve za njene klice, zato počasna odvisnost konča z lastnim
-odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-gateway.md)).
+pokvari, zamenja sporočilo, meni in druge strani delajo naprej. Kadar se odgovor na nakup ali prodajo izgubi, stran
+pove, da izid ni znan, in ponudi isto zahtevo z istim ključem ([15](15-graficni-vmesnik.md)). Neidempotenten klic se ne
+ponovi slepo: market-maker po neuspehu znova prebere knjigo, ker so cene morda zastarele. Omejitev prehoda (30 s) je
+daljša od proračuna vsake storitve za njene klice, zato počasna odvisnost konča z lastnim odgovorom storitve, `504`
+prehoda pa ostane za storitev, ki obvisi ([23](23-api-gateway.md)).
 
 **Dogodki namesto klicev.**
 - *Izhodna tabela (outbox):* dogodek se zapiše v isti transakciji kot sprememba, ločen proces ga objavi. Storitev se
@@ -147,9 +148,9 @@ vrstnega reda ne določa nihče.
 
 | Ne teče | Kaj še deluje | Kaj ne |
 |---|---|---|
-| markets | trgovanje na odprtih trgih (trading ima svojo kopijo trga) | novi trgi, zapiranje (tudi samodejno; po času zaprtja trading nakupov vseeno ne sprejme), razreševanje, pridružitev prek deljene povezave (`503`) |
+| markets | seznam trgov s cenami (iz market-data), trgovanje prek API-ja (trading ima svojo kopijo trga) | stran posameznega trga, novi trgi, zapiranje (tudi samodejno; po času zaprtja trading nakupov vseeno ne sprejme), razreševanje, pridružitev prek deljene povezave (`503`) |
 | market-maker | nakupi proti ponudbam, ki že stojijo | osvežitev cen |
-| market-data | vse drugo; po vrnitvi dohiti iz tokov (30 dni) | seznami trgov s cenami in zgodovina cen prek market-data |
+| market-data | vse drugo; po vrnitvi dohiti iz tokov (30 dni) | cene, grafikon in pregled trgov; seznam trgov pride iz markets, brez cen ([15](15-graficni-vmesnik.md)) |
 | payments | trgovanje, portfelj | pologi in dvigi |
 | trading | seznam trgov, polog pri ponudniku (kredit se pripiše, ko trading spet teče) | nakupi, stanje |
 | posrednik NATS | vse zahteve; dogodki čakajo v izhodnih tabelah | odziv drugih storitev na dogodke (zamik) |
@@ -265,9 +266,11 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   | revizijska sled | ✓ | ✓ | ✓ | `503` |
   | vse spet deluje po zagonu | 5 s | 13 s | 8 s | 3 s |
 
-  Odpove natanko tisto, kar storitev sama dela, vse drugo teče enako hitro kot prej, zavrnitev pa pride v 0,1 s. Dvig brez tradinga pokaže
-  odklopnik: prvi zahtevi sta čakali do 3,6 s in bili sprejeti, za naslednjih šest je payments vedel, da je trading nedosegljiv, in jih je takoj
-  zavrnil. Sprejeta dviga sta se po vrnitvi izplačala, veriga dnevnika pa je bila sekundo po vrnitvi audita cela. Stran brez tradinga pokaže trg in namesto stanja »Balance unavailable«:
+  Odpove natanko tisto, kar storitev sama dela, vse drugo teče enako hitro kot prej, zavrnitev pa pride v 0,1 s. Dvig
+  brez tradinga pokaže odklopnik: prvi zahtevi sta čakali do 3,6 s in bili sprejeti, za naslednjih šest je payments
+  vedel, da je trading nedosegljiv, in jih je takoj zavrnil. Sprejeta dviga sta se po vrnitvi izplačala, veriga dnevnika
+  pa je bila sekundo po vrnitvi audita cela. Seznam trgov je takrat prihajal iz markets, zdaj pride iz market-data.
+  Stran brez tradinga pokaže trg in namesto stanja »Balance unavailable«:
 
   ![Stran trga, medtem ko trading ne teče](slike/brez-tradinga.png)
 - **Dve različici spletne strani hkrati.** Med posodobitvijo strežeta stari in novi pod. Dokument našteje datoteke svoje

@@ -151,18 +151,19 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - market-data: obnova (`tests/usecases/replay-projections.test.ts`), tudi na pravem PostgreSQL
   (`tests/integration/replay.integration.test.ts`), projekcija in vrstni red dogodkov (`tests/domain/projection.test.ts`,
   `tests/usecases/record-event.test.ts`).
+- market-data v AKS, 26. 12. 2026: iz približno 18.000 starejših dogodkov je zgradila enako stanje vseh 22 trgov kot v
+  markets ([8](08-namestitev-v-oblak.md#dokazi)).
 - audit: testi verige in mej preverjanja (`tests/domain/hash-chain.test.ts`, `tests/usecases/verify-chain.test.ts`),
   test, da nobena datoteka kode ne spreminja ali briše vnosov (`tests/adapters/append-only.test.ts`), testi poti in
-  tokov proti pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS preverijo sprožilec,
-  verigo, ki pokaže vrstico, spremenjeno z izklopljenim sprožilcem (`tests/integration/migrations.integration.test.ts`,
-  `tests/integration/store.integration.test.ts`), in štiri potrošnike (`tests/integration/broker.integration.test.ts`).
+  tokov proti pogodbama (`tests/contracts/contracts.test.ts`). Integracijski testi na pravem PostgreSQL in NATS
+  preverijo sprožilec, verigo, ki pokaže vrstico, spremenjeno z izklopljenim sprožilcem
+  (`tests/integration/migrations.integration.test.ts`, `tests/integration/store.integration.test.ts`), in štiri
+  potrošnike (`tests/integration/broker.integration.test.ts`).
 - `npm run e2e:local` v audit proti zagnani storitvi: pošlje dogodke dveh organizacij, preveri filtre, kazalec, ločitev
   organizacij in vloge, nato spremeni vrstico v bazi in preveri, da `verify` vrne spremenjeni vnos v `brokenAtSeq`.
 
 ## Omejitve in naslednji koraki
 
-- market-data v AKS teče, projekcij iz resničnih poslov pa tam še nismo pregledali. Spletna stran je še ne kliče, zato
-  trenutnih cen in grafikona uporabnik še ne vidi.
 - Dogodkov, starejših od 30 dni, v toku ni več. Če market-data pozneje gradimo znova, jih je treba uvoziti iz datoteke.
 - Revizijske sledi ni mogoče zgraditi znova: tok hrani dogodke 30 dni, dnevnik pa vse od začetka. Izguba baze audit
   je zato izguba sledi, varnostne kopije ([3](03-podatkovna-baza-za-vsako-mikrostoritev.md)) so zanjo nujne.

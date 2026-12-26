@@ -95,6 +95,4 @@ pomnilniku, adapterji pa posebej z integracijskimi testi na pravem PostgreSQL in
 
 ## Omejitve in naslednji koraki
 
-- Podatkov, ki jih market-data v AKS zbere iz resničnih poslov, še nismo pregledali. Spletni vmesnik je še ne kliče
-  ([17. GraphQL in gRPC](17-graphql-in-grpc.md)).
 - Gruča ne teče ves čas ([8. Namestitev v oblak](08-namestitev-v-oblak.md)).

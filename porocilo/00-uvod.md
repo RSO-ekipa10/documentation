@@ -29,7 +29,7 @@ organizacijami uporabnik preklopi s ponovno prijavo.
 3. Bot (market-maker) v knjigo naročil postavi do pet ponudb DA in pet ponudb NE. Trading pare delnic naredi iz botovih
    kreditov, ko jih nakup potrebuje.
 4. Trgovci kupujejo s tržnimi naročili: nakup vzame najcenejše ponudbe ene strani. Dokler je trg odprt, lahko delnice
-   tudi prodajo nazaj; API to že podpira, spletna stran še ne.
+   tudi prodajo nazaj.
 5. Ob času zaprtja markets trg zapre sam, skrbnik ga lahko zapre tudi prej. Skrbnik ga nato razreši z DA ali NE, ali z
    INVALID, če na vprašanje ni mogoče odgovoriti. Trading v isti transakciji izplača zmagovalne delnice, pri INVALID pa
    trgovcem vrne vplačano; ustvarjalec trga dobi, kar ostane.
