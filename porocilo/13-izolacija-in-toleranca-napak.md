@@ -18,8 +18,8 @@ Zagotovite izolacijo mikrostoritev in odpornost na napake.
 
 Vsak sinhroni klic ima časovno omejitev, odklopnik (circuit breaker) in, kjer je klic varen za ponovitev, ponovne
 poskuse z naraščajočim čakanjem. Storitve tenants, audit, payments in ponudnik plačil omejijo tudi število hkratnih
-zahtev, prve tri čas čakanja na bazo, tenants in payments pa še število hkratnih klicev k vsaki odvisnosti in skupni
-čas klica s ponovitvami. Vse ostalo med storitvami gre prek dogodkov, ki počakajo v izhodni tabeli ali v
+zahtev, vse storitve z bazo čas čakanja nanjo, tenants in payments pa še število hkratnih klicev k vsaki odvisnosti in
+skupni čas klica s ponovitvami. Vse ostalo med storitvami gre prek dogodkov, ki počakajo v izhodni tabeli ali v
 posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storitev so sage s kompenzacijo.
 
 ## Kako deluje
@@ -52,15 +52,22 @@ Ponovni poskusi čakajo vse dlje (eksponentno) z naključnim odmikom (jitter), d
 Pregrada je zunaj odklopnika: knjižnica zavrnitev znotraj njega v polodprtem stanju šteje kot uspeh in bi ga zaprla.
 Števila so nastavitve (`OUTGOING_*`), ne konstante v kodi.
 
-**Vhod v storitev.** Storitev obdeluje največ 100 zahtev hkrati; naslednjo takoj zavrne s `503 overloaded` in
-`Retry-After`, prav tako kadar zanka dogodkov zaostaja za več kot 500 ms. V tenants, payments in audit sme ena
-organizacija zasesti največ polovico teh mest, naslednja njena zahteva dobi `429` ([10](10-vecnajemnistvo.md)).
-Zahteva zasede mesto šele, ko je prispela v celoti, zato ga napol poslana ne drži. Preverjanji zdravja nista nikoli
-zavrnjeni.
+**Vhod v storitev.** Vsaka od storitev tenants, payments, audit in payment-provider obdeluje največ 100 zahtev hkrati;
+naslednjo takoj zavrne s `503 overloaded` in `Retry-After`, prav tako kadar zanka dogodkov zaostaja za več kot 500 ms. V
+tenants, payments in audit sme ena organizacija zasesti največ polovico teh mest, naslednja njena zahteva dobi `429`
+([10](10-vecnajemnistvo.md)). Zahteva zasede mesto šele, ko je prispela v celoti, zato ga napol poslana ne drži.
+Preverjanji zdravja nista nikoli zavrnjeni.
 
-**Baza.** Poizvedba ima 5 s, neaktivna transakcija najmanj 10 s. PostgreSQL to omejitev uveljavlja sam, zato
-zamrznjena baza ne uveljavi ničesar: gonilnik po dodatni sekundi obupa in povezavo zapre. Nedosegljiva ali zasedena baza
-je `503 database_unavailable` z `Retry-After`, ne `500`.
+**Baza.** Poizvedba ima 5 s, neaktivna transakcija najmanj 10 s. PostgreSQL to omejitev uveljavlja sam, zato zamrznjena
+baza ne uveljavi ničesar: gonilnik po dodatni sekundi obupa in povezavo zapre. Nedosegljiva ali zasedena baza je v vseh
+šestih storitvah z bazo `503 database_unavailable` z `Retry-After`, ne `500` (v GraphQL ista koda v napaki, v gRPC
+`UNAVAILABLE`). Tak odgovor lahko pride tudi po tem, ko je bila sprememba že potrjena, zato odjemalec nakup ali prodajo
+ponovi z istim `Idempotency-Key` in dobi shranjeni izid.
+
+**Baza in delo v ozadju.** Migracije in ponovno branje dogodkov smejo trajati dlje kot zahteva, vsako s svojo
+omejitvijo. Dogodek, ki v trading ali market-data spodleti samo zato, ker baze ni ali je zasedena, se nikoli ne parkira,
+ampak čaka na naslednjo dostavo. Če migracija ene organizacije spodleti, to ne ustavi drugih: markets, trading in
+market-data vse sheme pregledajo znova 30 sekund, 2 minuti in 10 minut po zagonu.
 
 **Zadnja znana vrednost.** Podpisne ključe ponudnika identitet storitev osvežuje v ozadju in jih ob izpadu uporablja še
 največ eno uro. Žeton z znanim ključem zato ne čaka in ni zavrnjen, dokler velja.
@@ -77,9 +84,9 @@ odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-
   zažene tudi brez posrednika; dogodki počakajo v tabeli.
 - *Vhodna tabela (inbox):* bralec zapiše id dogodka v isti transakciji kot učinek in ga potrdi šele po potrditvi
   transakcije. Ponovljena dostava ne spremeni ničesar.
-- *Parkirani dogodki:* dogodek, ki dvajsetkrat zapored spodleti, trading shrani v `parked_events` z razlogom in
-  nadaljuje z ostalimi; `npm run parked -- --retry` ga kasneje ponovi. Enako dela market-data; sporočilo, ki ga nobena
-  dostava ne bi mogla shraniti, parkira takoj.
+- *Parkirani dogodki:* dogodek, ki dvajsetkrat zapored spodleti zaradi svoje vsebine, trading shrani v `parked_events` z
+  razlogom in nadaljuje z ostalimi; `npm run parked -- --retry` ga kasneje ponovi. Enako dela market-data; sporočilo, ki
+  ga nobena dostava ne bi mogla shraniti, parkira takoj.
 
 **Sage s kompenzacijo.**
 - *Dvig:* bremenitev v trading → izplačilo pri ponudniku. Če izplačilo spodleti, payments objavi `WithdrawalFailed`,
@@ -88,10 +95,9 @@ odgovorom storitve, `504` prehoda pa ostane za storitev, ki obvisi ([23](23-api-
   neznanem izidu (časovna omejitev) trg ostane `opening` in delavec klic ponavlja z istim ključem, dokler ne dobi
   dokončnega odgovora.
 
-**Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na pod),
-NetworkPolicy dovoli le potrebne povezave (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)), vsak zabojnik ima
-omejitev pomnilnika. Kjer si organizacije delijo omejen vir, ga ena ne
-more zasesti sama:
+**Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na pod, v
+trading 4), NetworkPolicy dovoli le potrebne povezave (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)), vsak
+zabojnik ima omejitev pomnilnika. Kjer si organizacije delijo omejen vir, ga ena ne more zasesti sama:
 - audit preveri največ dve verigi hkrati na proces in največ eno na organizacijo; preverjanje čez katero od mej dobi
   `503 verify_busy` z `Retry-After` ([12](12-event-sourcing-in-cqrs.md)).
 - Odklopnik izvoza je skupen izvozom vseh organizacij, zato ga odpre samo izpad storitve audit. Odgovor o eni
@@ -106,8 +112,27 @@ nobeden ni zaprt dvakrat, po sesutju pa je trg zaprt z dogodkom ali še odprt. T
 naslednjem prehodu in ne ustavi drugih. Ključ `AUTO_CLOSE_ENABLED` zapiranje ustavi med delovanjem
 ([14](14-upravljanje-s-konfiguracijo.md)).
 
-**Repliki prehoda.** V produkciji tečeta Traefik in oauth2-proxy vsak v dveh replikah s PodDisruptionBudget
-`minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke ([23](23-api-gateway.md)).
+**Dve repliki.** V produkciji tečejo Traefik, oauth2-proxy, markets in trading vsak v dveh replikah s
+PodDisruptionBudget `minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke
+([23](23-api-gateway.md)) in ne ustavi trgov, nakupov in portfelja. Posodobitev zamenja pod za podom brez dodatnega
+(`maxSurge: 0`, `maxUnavailable: 1`). Pri markets in trading tretji pod ne bi dobil povezav: vloga v bazi jih ima deset,
+markets jih sme odpreti pet na pod, trading štiri, da dve ostaneta za ročne ukaze. Njuna charta zato več kot dveh replik
+ne sprejmeta.
+
+**Kaj pri dveh replikah teče enkrat.** Zahteve in dogodke si poda razdelita, kar sme biti narejeno samo enkrat, pa
+odloči baza:
+
+| Delo | Kako teče enkrat |
+|---|---|
+| objava iz izhodne tabele | objavlja pod, ki drži zaklep (advisory lock), zato vrstni red ostane |
+| samodejno zapiranje trgov | vsak pod vzame drug trg (`FOR UPDATE SKIP LOCKED`) |
+| ponovitev financiranja ob odprtju trga | pod si trg rezervira za 60 sekund; ključ idempotentnosti je vedno isti |
+| branje dogodkov | poda si delita enega trajnega potrošnika, ponovitev zavrže vhodna tabela |
+| migracije | pod zaklepom; drugi pod počaka |
+
+Ključe izvajanja bere vsak pod zase, zato imata po spremembi do ene minute lahko različni vrednosti, na primer pri
+`ORDERS_ENABLED`. market-maker ostane en sam pod: dva bi si ponudbe prepisovala. Pri posodobitvi se zato stari najprej
+ustavi (`Recreate`), ponudbe na trgih medtem stojijo.
 
 **Napaka v novi različici.** Stari podi strežejo, dokler novi niso pripravljeni, zato različica, ki se ne postavi,
 uporabnika ne doseže. web, tenants in audit začnejo posodobitev z enim poskusnim podom, ki minuto dobiva le del zahtev.
@@ -207,10 +232,11 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   ([6](06-cevovod-ci-cd.md#dokazi)).
 - **Prva namestitev v AKS**, 25. 12. 2026: storitve so se zagnale pred bazo, payments se je znova zagnal trikrat, trading in
   Keycloak po enkrat, nato je bilo vse zdravo brez ročnega posega ([11](11-preverjanje-zdravja.md#dokazi)).
-- **Ponovni zagon baze v AKS**, 25. 12. 2026. Posodobitev je znova zagnala PostgreSQL, medtem ko je program od zunaj dvakrat na
-  sekundo odprl stran in vprašal markets za deljeni trg, kar potrebuje bazo. Baze ni bilo približno 10 s. Od 264 vprašanj jih je
-  12 dobilo `500`, druga pravi odgovor, najpočasnejša po čakanju; stran je odgovorila na vseh 264. Storitev se je z bazo povezala
-  sama. Teh dvanajst odgovorov bi moralo biti `503` z `Retry-After`, kot to delajo tenants, payments in audit.
+- **Ponovni zagon baze v AKS**, 25. 12. 2026. Posodobitev je znova zagnala PostgreSQL, medtem ko je program od zunaj
+  dvakrat na sekundo odprl stran in vprašal markets za deljeni trg, kar potrebuje bazo. Baze ni bilo približno 10 s. Od
+  264 vprašanj jih je 12 dobilo `500`, druga pravi odgovor, najpočasnejša po čakanju; stran je odgovorila na vseh 264.
+  Storitev se je z bazo povezala sama. Teh dvanajst odgovorov bi moralo biti `503` z `Retry-After`, kot so to takrat že
+  delali tenants, payments in audit.
 - **Namerni izpad v AKS**, 26. 12. 2026. Izbrisali smo pod baze, medtem ko je obiskovalec dvakrat na sekundo iskal deljeni trg:
 
   | Ura | Dogodek |
@@ -220,9 +246,10 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   | 12.41.45 | nov pod teče na istem disku |
   | 12.41.48 | spet pravilni odgovori, prvi po čakanju 2,2 s |
 
-  Obiskovalec je napake videl 14 s. Ukrepati ni bilo treba: Kubernetes je pod postavil znova, storitve so se povezale same in
-  vse so ostale pripravljene. Kar moramo popraviti, je odgovor: markets javi `500`, kot da je pokvarjena sama, pravilen pa je
-  `503` z `Retry-After`.
+  Obiskovalec je napake videl 14 s. Ukrepati ni bilo treba: Kubernetes je pod postavil znova, storitve so se povezale
+  same in vse so ostale pripravljene. Napačen je bil le odgovor: markets je javila `500`, kot da je pokvarjena sama.
+  Zdaj markets ([markets #22](https://github.com/RSO-ekipa10/markets/pull/22)), trading in market-data odgovorijo s
+  `503` in `Retry-After`; poskusa v AKS po popravku še nismo ponovili.
 - **Štiri storitve, ena za drugo brez podov**, AKS, 26. 12. 2026. Vsako smo za pol minute ustavili, medtem ko sta skrbnica in
   trgovec vsake tri sekunde naredila osem stvari:
 
@@ -265,6 +292,10 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
   Izgubljen ni noben dogodek: tok jih hrani 30 dni, porabnik pa nadaljuje tam, kjer je ostal. Testi napake prej niso opazili, ker
   se je vsak začel s praznim posrednikom; novi se začne s porabniki, ki jih je naredila prejšnja različica.
+- **Baza, ki ne odgovarja, v testih.** V markets, trading in market-data `tests/adapters/database-unavailable.test.ts`
+  preveri, katere napake baze pomenijo `503`, v markets in market-data `tests/web/database-away.test.ts` odgovor. V
+  markets se test `tests/adapters/silent-database.test.ts` poveže na strežnik, ki sprejme povezavo in nato molči.
+  `tests/adapters/schema-recheck.test.ts` v vseh treh preveri ponovni pregled shem.
 - Testi odklopnikov, ponovnih poskusov in časovnih omejitev z lažno uro; integracijski testi ponovljene dostave na
   pravem NATS in PostgreSQL.
 - tenants (`tests/adapters/markets-client.test.ts`): žeton, počasnejši od časovne omejitve za markets, ne prekine
@@ -277,5 +308,10 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 ## Omejitve in naslednji koraki
 
-- Dve repliki še za trading in markets, da posodobitev ali izpad enega poda ne prekine prometa. Repliki prehoda sta lahko
-  na istem vozlišču, ker chart tega ne prepove; izpad vozlišča bi takrat ustavil obe.
+- Repliki prehoda, markets ali trading sta lahko na istem vozlišču, ker charti tega ne prepovejo; izpad vozlišča bi
+  takrat ustavil obe.
+- Izpada enega od dveh podov markets ali trading v AKS še nismo preizkusili. Če izgine celo vozlišče, baza prekinjene
+  povezave ne opazi takoj; dokler je ne zapre, drugi pod ne more prevzeti zaklepa za objavo, zato dogodki zamujajo,
+  izgubijo pa se ne.
+- tenants, payments, audit in payment-provider tečejo v eni repliki. Hkratne zahteve omejijo samo ti, markets, trading
+  in market-data pa še ne.

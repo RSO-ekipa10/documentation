@@ -67,9 +67,10 @@ Azure.
 - **Viri.** Vsak zabojnik ima zahtevo (request) za CPU in pomnilnik ter omejitev pomnilnika; omejitve CPU ni, ker bi
   samo upočasnjevala.
 - **Replike in prekinitve.** Chart prehoda v produkciji zažene dve repliki oauth2-proxy in takrat doda
-  PodDisruptionBudget (`minAvailable: 1`) ter posodablja brez dodatnega poda (`maxSurge: 0`, `maxUnavailable: 1`); z
-  eno repliko najprej zažene novi pod. Traefik dobi isto prek vrednosti uradnega charta. Na majhnem vozlišču tretji
-  pod med posodobitvijo ne bi imel prostora ([23](23-api-gateway.md)).
+  PodDisruptionBudget (`minAvailable: 1`) ter posodablja brez dodatnega poda (`maxSurge: 0`, `maxUnavailable: 1`); z eno
+  repliko najprej zažene novi pod. Traefik dobi isto prek vrednosti uradnega charta, enako dve repliki imata markets in
+  trading ([13](13-izolacija-in-toleranca-napak.md)). Na majhnem vozlišču tretji pod med posodobitvijo ne bi imel
+  prostora ([23](23-api-gateway.md)).
 - **Podatki preživijo napako v Gitu.** Pri `database`, `broker` in `observability` Argo CD objektov nikoli ne izbriše,
   tudi če kdo odstrani njihovo datoteko z različico. V lokalnem preizkusu sta po odstranitvi aplikacije `database`
   strežnik in njegov disk ostala.
