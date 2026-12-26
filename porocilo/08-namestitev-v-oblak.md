@@ -135,16 +135,51 @@ ročnega posega ([11](11-preverjanje-zdravja.md)). Certifikat Let's Encrypt je p
 **[Izklop](https://github.com/RSO-ekipa10/deployments/actions/runs/51827889270)** uro pozneje: kopija vseh baz v 24 s, nato
 ustavitev, ki jo je Azure potrdil po 1 minuti in 39 sekundah.
 
+**[Vklop ustavljene gruče](https://github.com/RSO-ekipa10/deployments/actions/runs/51931161384)** z workflowom `cluster`,
+26. 12. 2026. Od začetka do 17 zdravih aplikacij je minilo 9 minut in 22 sekund:
+
+| Del | Trajanje |
+|---|---|
+| zagon gruče v Azure | 6 min 30 s |
+| skrivnosti | 21 s |
+| Argo CD | 1 min 13 s |
+| baza, posrednik in vse storitve | 59 s |
+
+Podatki so ustavitev preživeli: Keycloak je v bazi našel svoj realm in uvoz preskočil.
+
+**Celotna aplikacija v brskalniku**, 26. 12. 2026. Avtomatiziran brskalnik je na javnem naslovu odigral tri osebe: skrbnico
+organizacije, trgovca in članico druge organizacije. En prehod ima okoli 40 preverjanj in traja eno minuto:
+
+| Področje | Kaj je bilo preverjeno |
+|---|---|
+| račun | registracija s potrditvenim sporočilom (prišlo je v 6 do 10 s), prijava, pozabljeno geslo, odjava |
+| organizacija | nova organizacija, vabilo s kodo, sprememba vloge; zadnji skrbnik se vlogi ne more odpovedati |
+| denar | polog na strani ponudnika, zavrnjeno plačilo, dvig; zahteva, ponovljena z istim ključem, je en polog |
+| trgovanje | nov trg, prva ponudba ustvarjalca trga po 6 s, nakup YES in NO, zavrnjen nakup brez kritja |
+| konec trga | 1.000 kreditov financiranja in 80 kreditov nakupov: 97,17 izplačanih in 982,83 vrnjenih, brez razlike |
+| trg, ki ga nihče ne zapre | zaprl se je sam; po izidu INVALID imajo vsi natanko toliko kot prej |
+| meje | osem dejanj z napačno vlogo `403`, vir druge organizacije `404`, notranji naslovi zaprti, preveč zahtev `429` |
+| revizijska sled | dogodki vseh teh dejanj so zapisani, z osebo, ki jih je naredila; veriga je cela |
+
+![Nakup delnic v aplikaciji v oblaku](slike/nakup.png)
+
+Prehod je našel tri napake, ki jih testi posameznih storitev niso mogli videti, ker nastanejo med deli:
+
+- Strani za člane in vabila sta imeli naslov pod `/admin`, ki ga prehod zapira zaradi konzole Keycloaka. Iz menija sta se
+  odprli, ob osvežitvi pa vrnili `Forbidden` ([web #20](https://github.com/RSO-ekipa10/web/pull/20)).
+- Med posodobitvijo je stran lahko ostala prazna: dokument je prišel iz ene različice, njegova skripta pa je bila zahtevana
+  od poda druge ([web #21](https://github.com/RSO-ekipa10/web/pull/21), [13](13-izolacija-in-toleranca-napak.md)).
+- Revizijska sled je pri spremembi vloge za izvajalca zapisala člana namesto skrbnice
+  ([audit #14](https://github.com/RSO-ekipa10/audit/pull/14)).
+
 **Nova različica v delujoči gruči:** samodejna posodobitev storitve tenants, [6](06-cevovod-ci-cd.md#dokazi). Kaj je
 izdano, kaže [`apps/versions`](https://github.com/RSO-ekipa10/deployments/tree/main/apps/versions).
 
 ## Omejitve in naslednji koraki
 
-1. **V Azure še ni preizkušeno:** glavni tok v brskalniku (od registracije do dviga), zagon ustavljene gruče z workflowom,
-   podatki po izklopu in ponovnem vklopu, vrnitev neuspele različice, obnova iz varnostne kopije in zavrnitev povezave, ki je
+1. **V Azure še ni preizkušeno:** vrnitev neuspele različice, obnova iz varnostne kopije in zavrnitev povezave, ki je
    NetworkPolicy ne dovoli.
 2. Izdati še market-data in observability.
 3. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
 4. Izmeriti porabo procesorja in po njej popraviti zahteve, izmeriti tudi strošek ustavljene gruče s podatki.
-5. Posnetki zaslona aplikacije v oblaku.

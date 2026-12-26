@@ -133,12 +133,18 @@ temno temo in od širine telefona naprej, brez slogov v vrsticah.
   in `tests/audit-export.test.tsx` (nastavitev, zahteva s filtrom in žetonom, ime datoteke, napake, fokus).
 - Konec trgovanja, dve decimalki in ustavljena organizacija: `tests/markets.test.tsx`, `tests/market-page.test.tsx`,
   `tests/portfolio.test.tsx`, `tests/balance.test.tsx`, `tests/organizations.test.tsx`.
-- V AKS se stran odpre na javnem naslovu z odgovorom `200`, z glavama HSTS in Content-Security-Policy
-  ([8](08-namestitev-v-oblak.md#dokazi)).
+- V AKS: avtomatiziran brskalnik je na javnem naslovu opravil celoten tok, od registracije do dviga, brez napake v naših skriptah (vse
+  strani na širini računalnika, prijava tudi na širini telefona; [8](08-namestitev-v-oblak.md#dokazi)).
+
+Polog je potrjen na strani ponudnika in takoj viden v stanju:
+
+![Potrjen polog](slike/polog.png)
+
+Portfelj trgovca z odprtima položajema na obeh straneh trga:
+
+![Portfelj](slike/portfelj.png)
 
 ## Omejitve in naslednji koraki
 
-- Glavnega toka (registracija, polog, nakup, dvig) v brskalniku proti aplikaciji v AKS še nismo prešli.
 - Prodaja delnic: trading jo podpira, stran trga je še ne ponuja.
 - Cene in grafikon na strani trga (iz market-data); pas na strani trga zdaj kaže začetni ceni.
-- Posnetki zaslona vseh strani v tem poročilu.
