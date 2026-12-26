@@ -177,8 +177,7 @@ izdano, kaže [`apps/versions`](https://github.com/RSO-ekipa10/deployments/tree/
 
 ## Omejitve in naslednji koraki
 
-1. **V Azure še ni preizkušeno:** vrnitev neuspele različice, obnova iz varnostne kopije in zavrnitev povezave, ki je
-   NetworkPolicy ne dovoli.
+1. **V Azure še ni preizkušeno:** vrnitev neuspele različice.
 2. Izdati še market-data in observability.
 3. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.

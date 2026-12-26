@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ narejeno na vseh treh nivojih; zavrnitev nedovoljene povezave v AKS še ni preizkušena |
+| ne | 6 | ✓ narejeno na vseh treh nivojih in preizkušeno v AKS |
 
 ## Zahteva
 
@@ -12,8 +12,8 @@ Implementirajte večnajemniško arhitekturo.
 |---|---|---|
 | Večnajemništvo na nivoju mikrostoritev | ✓ | najemnik iz žetona, preverjanje v vsaki storitvi |
 | Večnajemništvo na nivoju podatkovne baze | ✓ | shema za vsakega najemnika, v skupnih tabelah (tenants, deljene povezave v markets) tudi politika vrstic (RLS) |
-| Večnajemništvo na nivoju Kubernetes | ◐ | skupne namestitve, NetworkPolicy in kvota imenskega prostora `prod`; v AKS veljajo od 25. 12. 2026, zavrnitev nedovoljene povezave pa je preizkušena le v lokalnem Kubernetesu |
-| Delovanje z več najemniki | ✓ | dve organizaciji v lokalnem prikazu, ločeni trgi in krediti |
+| Večnajemništvo na nivoju Kubernetes | ✓ | skupne namestitve, NetworkPolicy in kvota imenskega prostora `prod`; v AKS veljajo od 25. 12. 2026, nedovoljena povezava je zavrnjena |
+| Delovanje z več najemniki | ✓ | več organizacij v AKS in v lokalnem prikazu, ločeni trgi in krediti |
 
 ## Kaj smo naredili
 
@@ -137,11 +137,18 @@ Za vsak nivo smo primerjali tri modele:
 - AKS, 25. 12. 2026: s politikami, ki jih uveljavlja Cilium, in s kvoto `prod` je vseh 17 aplikacij postalo zdravih
   ([8](08-namestitev-v-oblak.md#dokazi)). Preizkus pokliče sondo storitve prek njenega Service, sonda pa vpraša bazo, zato
   vemo, da politike ti povezavi prepustijo.
+- **Nedovoljena povezava v AKS**, 26. 12. 2026. Iz poda storitve market-maker smo poklicali dve storitvi:
+
+  | Klic | Pravilo | Izid |
+  |---|---|---|
+  | market-maker → trading | dovoljen, prek trading daje ponudbe | trading odgovori |
+  | market-maker → audit | ni dovoljen | brez odgovora, povezava poteče po 4 s |
+
+- **Dve organizaciji v AKS**, 26. 12. 2026: članica ene organizacije za trg, ponudbo in člane druge dobi `404`, v revizijski
+  sledi pa vidi samo svoje dogodke ([8](08-namestitev-v-oblak.md#dokazi)).
 
 ## Omejitve in naslednji koraki
 
-- V AKS še nismo poskusili povezave, ki je politike ne dovolijo, in potrdili, da je zavrnjena. Tudi klicev med storitvami
-  tam še nismo preverili. Dve organizaciji smo prikazali lokalno, v AKS še ne.
 - Podov Traefika ne izbere nobena politika: do njih pride vsak pod v gruči ([20](20-zbiranje-metrik.md)).
 - Delež hkratnih zahtev na organizacijo imajo tenants, payments in audit; trading, markets in market-data ga še nimajo.
 - Obnova in odstranitev ene organizacije v gruči še nista bili izvedeni.

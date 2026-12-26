@@ -27,7 +27,7 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 7 | [Helm charts](porocilo/07-helm-charts.md) | ne | 5 | ✓ |
 | 8 | [Namestitev v oblak](porocilo/08-namestitev-v-oblak.md) | da | 6 | ✓ |
 | 9 | [Zunanji API](porocilo/09-zunanji-api.md) | ne | 4 | ✓ |
-| 10 | [Večnajemništvo](porocilo/10-vecnajemnistvo.md) | ne | 6 | ◐ zavrnitev povezave v AKS še ni preizkušena |
+| 10 | [Večnajemništvo](porocilo/10-vecnajemnistvo.md) | ne | 6 | ✓ |
 | 11 | [Preverjanje zdravja](porocilo/11-preverjanje-zdravja.md) | ne | 5 | ✓ |
 | 12 | [Event sourcing in CQRS](porocilo/12-event-sourcing-in-cqrs.md) | ne | 6 | ✓ |
 | 13 | [Izolacija in toleranca napak](porocilo/13-izolacija-in-toleranca-napak.md) | ne | 6 | ✓ |
@@ -43,7 +43,7 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
 | 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
 
-V točkah osnovnih zahtev (100): ✓ 68, ◐ 32, ○ 0. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
+V točkah osnovnih zahtev (100): ✓ 74, ◐ 26, ○ 0. Dodatne točke (do 25): ✓ 12, ◐ 3, ○ 10.
 
 ## Zgradba poročila
 
