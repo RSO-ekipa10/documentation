@@ -164,7 +164,10 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
 
 - **Izgubljen odgovor v AKS**, 26. 12. 2026. Program je v brskalniku dvignil 3 kredite in odgovor na poti prestregel: zahteva
   je do storitve payments prišla, stran pa odgovora ni dobila. Isti znesek, poslan še enkrat, je vrnil prvi dvig in ne drugega;
-  stanje je bilo nižje za 3 kredite, ne za 6.
+  stanje je bilo nižje za 3 kredite, ne za 6. Dan pozneje je enako uspelo z novo denarnico, ki nepotrjeni dvig našteje, dokler
+  njegov izid ni znan.
+- **Ustavljena organizacija v AKS**, 27. 12. 2026: pasica nad stranjo trga in opombi pri nakupu in prodaji
+  ([slika](10-vecnajemnistvo.md#dokazi)).
 - Testi strani, odjemalca API in prijave (Vitest, Testing Library), tudi preizkus, da prijava pošlje izziv S256.
   Vsak klic gre na lažni API (MSW), ki zahtevo in odgovor preveri proti kopijam pogodb storitev.
 - Registracija: `tests/oidc.test.ts` (parameter `prompt=create` na zahtevi za avtorizacijo), `tests/app.test.tsx` in

@@ -146,6 +146,21 @@ Za vsak nivo smo primerjali tri modele:
 
 - **Dve organizaciji v AKS**, 26. 12. 2026: članica ene organizacije za trg, ponudbo in člane druge dobi `404`, v revizijski
   sledi pa vidi samo svoje dogodke ([8](08-namestitev-v-oblak.md#dokazi)).
+- **Ustavljena organizacija v AKS**, 27. 12. 2026. Skrbnik platforme je v spletnem vmesniku ustavil preizkusno organizacijo z
+  odprtim trgom. Program je vsako sekundo spraševal tenants, markets in trading: vse tri so ustavitev uveljavile v isti
+  sekundi, pozneje tudi ponovno aktivacijo.
+
+  | Dejanje, medtem ko je organizacija ustavljena | Izid |
+  |---|---|
+  | nakup delnic, novo vabilo, zaprtje trga | `403 tenant_suspended` |
+  | seznam trgov, portfelj, revizijska sled | deluje |
+  | dvig kreditov | sprejet |
+  | nakup v drugi organizaciji | deluje |
+
+  Odprti trg je ostal, kakršen je bil. Po ponovni aktivaciji sta vabilo in nakup spet uspela. Prijavni izbirnik je
+  organizacijo označil s `(suspended)`, stran trga pa članici pove, kaj še lahko naredi:
+
+  ![Stran trga v ustavljeni organizaciji](slike/ustavljena-organizacija.png)
 
 ## Omejitve in naslednji koraki
 

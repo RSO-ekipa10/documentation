@@ -68,7 +68,7 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Namestitev.** Argo CD vsako minuto pogleda v Git, izriše chart, ga uveljavi in počaka, da so novi podi pripravljeni.
   Stari podi strežejo, dokler novi niso pripravljeni. Nato požene preizkus iz charta (`smoke-test`), ki storitev pokliče
   prek njenega Service. Ročno spremembo v gruči razveljavi, zato velja samo to, kar piše v Gitu.
-- **Posodobitev po korakih (canary).** web, tenants in audit dobijo novo različico v dveh korakih. Najprej se zažene en
+- **Posodobitev po korakih (canary).** web, tenants, audit in payments dobijo novo različico v dveh korakih. Najprej se zažene en
   sam pod nove različice v svojem Deploymentu `<storitev>-canary`. Service mu pošilja delež pravih zahtev: polovico ob
   enem starem podu, tretjino ob dveh. Drugi vsebnik v tem podu ves čas ponavlja preizkus, pri API-jih pa šteje tudi
   odgovore `5xx`. Kubernetes pošilja zahteve samo podu, ki je v celoti pripravljen: različica, ki preizkusa ne prestane,
