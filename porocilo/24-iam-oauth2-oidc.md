@@ -197,10 +197,12 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 - Prijava, registracija, preklop organizacije in strani po vlogah v spletnem vmesniku ([15](15-graficni-vmesnik.md)).
 - AKS, 25. 12. 2026: realm odgovarja na javnem naslovu, prijavna stran ponudi registracijo, ponastavitev gesla in Google.
   API brez žetona vrne 401, `/admin` in `/realms/master` sta od zunaj zaprta (403).
+- AKS, 27. 12. 2026: na javnem naslovu sta uspeli prijava s pravim računom Google in prijava skrbnika platforme, ki je nato
+  ustavil in spet aktiviral organizacijo ([10](10-vecnajemnistvo.md#dokazi)). Potrditvena pošta prek Gmaila deluje od prejšnjega
+  dne ([8](08-namestitev-v-oblak.md#dokazi)).
 
 ## Omejitve in naslednji koraki
 
-- V AKS se še nismo prijavili s pravim računom Google; potrditvena pošta prek Gmaila deluje ([8](08-namestitev-v-oblak.md#dokazi)).
 - Odjemalca pri Googlu je treba ustvariti ročno. Brez `GOOGLE_CLIENT_ID` in `GOOGLE_CLIENT_SECRET` v `IDENTITY_ENV` ter brez
   naslova pošiljatelja in prijave za pošto se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
   nadomestnega odjemalca ne pozna.
