@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| ne | 6 | ◐ funkcija teče v Azure od 26. 12. 2026 in je prestala dva preizkusa z obremenitvijo; število instanc med obremenitvijo še ni pregledano |
+| ne | 6 | ✓ funkcija teče v Azure od 26. 12. 2026 in je prestala dva preizkusa z obremenitvijo; med njima je platforma sama dodala drugo instanco |
 
 ## Zahteva
 
@@ -12,7 +12,7 @@ Razvijte in namestite serverless funkcijo za del aplikacije.
 |---|---|---|
 | Azure Functions, AWS Lambda ali Google Cloud Functions | ✓ | Azure Functions (Flex Consumption, programski model v4 za Node.js), repozitorij [audit-export](https://github.com/RSO-ekipa10/audit-export); teče kot aplikacija `chance-audit-export` |
 | Funkcija, ki se proži ob dogodku (npr. zahtevek HTTP) | ✓ | sprožilec HTTP `GET /api/audit-export`, preizkušen v Azure |
-| Opazovanje delovanja in prilagajanje zmogljivosti glede na obremenitev | ◐ | dve meritvi z obremenitvijo v Azure in dve prilagoditvi med njima ([dokazi](#dokazi)); števila instanc v Application Insights še nismo pregledali |
+| Opazovanje delovanja in prilagajanje zmogljivosti glede na obremenitev | ✓ | dve meritvi z obremenitvijo v Azure, dve prilagoditvi med njima in število instanc iz Application Insights ([dokazi](#dokazi)) |
 
 ## Kaj smo naredili
 
@@ -131,10 +131,23 @@ funkcija   --GET /v1/audit?...&limit=500&cursor=...  isti žeton, X-Correlation-
   [500 vnosov namesto 100](https://github.com/RSO-ekipa10/audit-export/pull/9). Pri drugi meritvi je prehod zavrnil le 65 zahtev in
   vse so po čakanju uspele. Cena je daljši najpočasnejši odgovor. Čas večjih datotek je pri drugi meritvi omejevala tudi
   povezava računalnika, ki je meril: v 30 sekundah je prejel 161 MB.
+- **Število instanc med obremenitvijo**, iz Application Insights (tabela `AppRequests`):
+
+  | Minuta | Kaj se je dogajalo | Zahtev | Instanc |
+  |---|---|---|---|
+  | 19.41 | posamezni izvozi | 9 | 1 |
+  | 19.42 | prva obremenitev | 4674 | 2 |
+  | 19.43 | njen konec | 1644 | 2 |
+  | 19.46 | posamezni izvozi | 7 | 1 |
+  | 20.48 | posamezni izvozi | 3 | 1 |
+  | 20.49 | druga obremenitev | 1983 | 2 |
+  | 20.50 | njen konec | 117 | 2 |
+
+  Drugo instanco je platforma dodala sama, že v prvi minuti, in jo po obremenitvi spet opustila. Meje petih instanc osem
+  hkratnih izvozov ni doseglo.
 
 ## Omejitve in naslednji koraki
 
-1. Pregledati število instanc med obremenitvijo v Application Insights.
-2. Datoteka gre do brskalnika nestisnjena: celoten dnevnik z 18.927 vnosi ima 14,8 MB. Pri počasni povezavi je prenos daljši od
+1. Datoteka gre do brskalnika nestisnjena: celoten dnevnik z 18.927 vnosi ima 14,8 MB. Pri počasni povezavi je prenos daljši od
    branja vseh strani.
-3. Ko je gruča ustavljena, funkcija odgovarja, izvoz pa se konča z `502 upstream_unreachable`, ker storitve audit ni.
+2. Ko je gruča ustavljena, funkcija odgovarja, izvoz pa se konča z `502 upstream_unreachable`, ker storitve audit ni.

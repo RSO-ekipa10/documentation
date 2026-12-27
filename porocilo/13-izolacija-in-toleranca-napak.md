@@ -135,6 +135,13 @@ Ključe izvajanja bere vsak pod zase, zato imata po spremembi do ene minute lahk
 `ORDERS_ENABLED`. market-maker ostane en sam pod: dva bi si ponudbe prepisovala. Pri posodobitvi se zato stari najprej
 ustavi (`Recreate`), ponudbe na trgih medtem stojijo.
 
+**Odjemalec baze, ki izgine.** Ko odpove vozlišče, povezav njegovih podov nihče ne zapre. PostgreSQL bi jih po privzetih
+časih Linuxa držal do dve uri, z njimi pa njihove zaklepe, tudi zaklep za objavo iz izhodne tabele. Zato strežnik tihega
+odjemalca po 30 sekundah začne preverjati (`tcp_keepalives_idle`, `tcp_keepalives_interval`), na potrditev poslanega odgovora
+pa čaka največ 60 sekund (`tcp_user_timeout`). Zaklep je prost po približno minuti in delo prevzame drugi pod.
+Cena: strežnik prekine tudi odjemalca, ki je dosegljiv, a minuto ne bere podatkov. Skripte za varnostne kopije in obnovo to
+med veliko obnovo počnejo, zato to omejitev zase izklopijo.
+
 **Napaka v novi različici.** Stari podi strežejo, dokler novi niso pripravljeni, zato različica, ki se ne postavi,
 uporabnika ne doseže. web, tenants in audit začnejo posodobitev z enim poskusnim podom, ki minuto dobiva le del zahtev.
 Če različica spodleti, se samodejno vrne prejšnja; v AKS smo to prikazali z namenoma pokvarjeno različico
@@ -295,6 +302,17 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
   Izgubljen ni noben dogodek: tok jih hrani 30 dni, porabnik pa nadaljuje tam, kjer je ostal. Testi napake prej niso opazili, ker
   se je vsak začel s praznim posrednikom; novi se začne s porabniki, ki jih je naredila prejšnja različica.
+- **Izgubljen odjemalec baze**, 27. 12. 2026, strežnik iz našega charta v Dockerju. Dva odjemalca z odprto transakcijo in
+  zaklepom smo odrezali od omrežja in merili, kdaj je zaklep prost:
+
+  | Odjemalec | Brez nastavitev | Samo preverjanje tihih povezav | Tudi `tcp_user_timeout` |
+  |---|---|---|---|
+  | čaka brez dela | po 77 s še zaklenjeno | 60 s | 61 s |
+  | odgovor je na poti | po 77 s še zaklenjeno | po 101 s še zaklenjeno | 68 s |
+
+  Samo preverjanje ne zadošča, ker ga Linux ne pošilja, dokler čaka na potrditev odgovora. Tretji odjemalec, enako tih, a
+  dosegljiv, je zaklep obdržal. Meritev je test `scripts/test-lost-client.sh` v repozitoriju
+  [database](https://github.com/RSO-ekipa10/database) in teče v cevovodu.
 - **Baza, ki ne odgovarja, v testih.** V markets, trading in market-data `tests/adapters/database-unavailable.test.ts`
   preveri, katere napake baze pomenijo `503`, v markets in market-data `tests/web/database-away.test.ts` odgovor. V
   markets se test `tests/adapters/silent-database.test.ts` poveže na strežnik, ki sprejme povezavo in nato molči.
@@ -313,8 +331,7 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 - Repliki prehoda, markets ali trading sta lahko na istem vozlišču, ker charti tega ne prepovejo; izpad vozlišča bi
   takrat ustavil obe.
-- Izpada enega od dveh podov markets ali trading v AKS še nismo preizkusili. Če izgine celo vozlišče, baza prekinjene
-  povezave ne opazi takoj; dokler je ne zapre, drugi pod ne more prevzeti zaklepa za objavo, zato dogodki zamujajo,
-  izgubijo pa se ne.
+- Izpada enega od dveh podov markets ali trading v AKS še nismo preizkusili. Če izgine celo vozlišče, drugi
+  pod zaklep za objavo prevzame šele po približno minuti; toliko dogodki zamujajo, izgubijo pa se ne.
 - tenants, payments, audit in payment-provider tečejo v eni repliki. Hkratne zahteve omejijo samo ti, markets, trading
   in market-data pa še ne.

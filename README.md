@@ -8,7 +8,7 @@ Začnite s [pregledom sistema](porocilo/00-uvod.md): kaj je Chance, arhitektura,
 
 ## Zahteve
 
-Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 26. 12. 2026.
+Oznake stanja: ✓ narejeno in preizkušeno, ◐ delno narejeno, ○ načrtovano. Stanje na dan 27. 12. 2026.
 
 Aplikacija je 25. 12. 2026 prvič tekla v oblaku (Azure AKS), dan pozneje pa smo v brskalniku preizkusili vse njene glavne
 tokove. Od 26. 12. 2026 v AKS tečeta tudi market-data in observability; metrike, dnevnike in sledi, ki se tam zbirajo, smo
@@ -34,7 +34,7 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 13 | [Izolacija in toleranca napak](porocilo/13-izolacija-in-toleranca-napak.md) | ne | 6 | ✓ |
 | 14 | [Upravljanje s konfiguracijo](porocilo/14-upravljanje-s-konfiguracijo.md) | ne | 5 | ✓ |
 | 15 | [Grafični vmesnik](porocilo/15-graficni-vmesnik.md) | da | 5 | ✓ |
-| 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ◐ teče v Azure, število instanc med obremenitvijo še ni pregledano |
+| 16 | [Serverless funkcija](porocilo/16-serverless-funkcija.md) | ne | 6 | ✓ |
 | 17 | [GraphQL in gRPC](porocilo/17-graphql-in-grpc.md) | ne | 5 | ✓ |
 | 18 | [Event streaming](porocilo/18-event-streaming.md) | ne | 6 | ✓ |
 | 19 | [Centralizirano beleženje dnevnikov](porocilo/19-centralizirano-belezenje.md) | ne | 6 | ✓ |
@@ -44,7 +44,7 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
 | 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
 
-V točkah osnovnih zahtev (100): ✓ 91, ◐ 9, ○ 0. Dodatne točke (do 25): ✓ 25, ◐ 0, ○ 0; za vmesno predstavitev je mogočih do 10.
+V točkah osnovnih zahtev (100): ✓ 97, ◐ 3, ○ 0. Dodatne točke (do 25): ✓ 25, ◐ 0, ○ 0; za vmesno predstavitev je mogočih do 10.
 
 ## Zgradba poročila
 
