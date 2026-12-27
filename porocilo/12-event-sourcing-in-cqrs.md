@@ -143,7 +143,8 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
 - Testi primerov uporabe trading s preverjanjem ponovnega predvajanja po vsakem scenariju.
 - Integracijski test na pravem PostgreSQL: polog, povračilo ali poravnava, dostavljeni večkrat hkrati, spremenijo
   knjigo enkrat.
-- `npm run replay` na bazi lokalnega prikaza.
+- `npm run replay` na bazi lokalnega prikaza, 27. 12. 2026: trading najde in popravi na roko spremenjeno stanje,
+  market-data zgradi bralni model znova ([prikaz](#prikaz-ponovnega-predvajanja)).
 - trading: prodaja (`tests/domain/sale.test.ts`, `tests/usecases/sell-shares.test.ts`,
   `tests/usecases/sales-property.test.ts`).
 - trading: `tests/domain/refund-settlement.test.ts` (vračila, sorazmerno zmanjšanje in zavrnitev trga, ki se ne
@@ -161,6 +162,45 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
   potrošnike (`tests/integration/broker.integration.test.ts`).
 - `npm run e2e:local` v audit proti zagnani storitvi: pošlje dogodke dveh organizacij, preveri filtre, kazalec, ločitev
   organizacij in vloge, nato spremeni vrstico v bazi in preveri, da `verify` vrne spremenjeni vnos v `brokenAtSeq`.
+
+### Prikaz ponovnega predvajanja
+
+Lokalni prikaz, 27. 12. 2026, po celotnem poteku organizacije: pologi, trgovanje, izplačilo in poravnava trga. Izpisi so
+iz ukazov, izpuščena je le druga organizacija, ki je brez dogodkov.
+
+trading primerja shranjena stanja s ponovnim predvajanjem knjige. Najprej se ujemajo:
+
+```text
+$ npm run replay
+tenant 01a2b92c-25ca-75f0-8436-1e62737fe18f: 16 events, 3 streams, 0 differences
+```
+
+Nato smo v bazi na roko povečali eno stanje za 100 enot (`UPDATE … SET balance_micro = balance_micro + 100000000`).
+Ukaz pove, kateri tok je napačen, koliko bi moralo biti (`expected`) in koliko piše (`actual`), ter konča s kodo 1:
+
+```text
+$ npm run replay
+tenant 01a2b92c-25ca-75f0-8436-1e62737fe18f: 16 events, 3 streams, 1 differences
+  {"streamId":"account:8e4d8512-0c83-4ec4-86ac-45f5575c8a19","what":"balance","expected":1522692459,"actual":1622692459}
+```
+
+Z `--rebuild` stanje zapiše znova iz dogodkov, naslednji zagon ne najde razlik:
+
+```text
+$ npm run replay -- --rebuild
+tenant 01a2b92c-25ca-75f0-8436-1e62737fe18f: 16 events, 3 streams, 1 differences (projections rebuilt)
+  {"streamId":"account:8e4d8512-0c83-4ec4-86ac-45f5575c8a19","what":"balance","expected":1522692459,"actual":1622692459}
+$ npm run replay
+tenant 01a2b92c-25ca-75f0-8436-1e62737fe18f: 16 events, 3 streams, 0 differences
+```
+
+market-data ob delujoči storitvi zgradi novo različico bralnega modela, jo primerja s staro in preklopi nanjo
+(`switched`) brez razlik:
+
+```text
+$ npm run replay
+{"tenantId":"01a2b92c-25ca-75f0-8436-1e62737fe18f","outcome":"switched","start":"started","version":2,"applied":5,"notProjected":5,"unreadable":0,"differences":[],"rows":{"summaries":1,"points":3},"removedRows":4}
+```
 
 ## Omejitve in naslednji koraki
 
