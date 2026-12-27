@@ -22,7 +22,7 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 1 | [Repozitorij](porocilo/01-repozitorij.md) | da | 2 | ✓ |
 | 2 | [Mikrostoritve in cloud-native aplikacija](porocilo/02-mikrostoritve-in-cloud-native.md) | da | 5 | ✓ |
 | 3 | [Podatkovna baza za vsako mikrostoritev](porocilo/03-podatkovna-baza-za-vsako-mikrostoritev.md) | da | 3 | ✓ |
-| 4 | [Dokumentacija](porocilo/04-dokumentacija.md) | da | 3 | ◐ nastaja sproti |
+| 4 | [Dokumentacija](porocilo/04-dokumentacija.md) | da | 3 | ✓ |
 | 5 | [Dokumentacija API](porocilo/05-dokumentacija-api.md) | ne | 4 | ✓ |
 | 6 | [Cevovod CI/CD](porocilo/06-cevovod-ci-cd.md) | ne | 6 | ✓ |
 | 7 | [Helm charts](porocilo/07-helm-charts.md) | ne | 5 | ✓ |
@@ -44,7 +44,10 @@ našteto v poglavju [8. Namestitev v oblak](porocilo/08-namestitev-v-oblak.md).
 | 23 | [API Gateway](porocilo/23-api-gateway.md) | dodatno | 8 | ✓ |
 | 24 | [IAM, OAuth2, OIDC](porocilo/24-iam-oauth2-oidc.md) | dodatno | 4 | ✓ |
 
-V točkah osnovnih zahtev (100): ✓ 97, ◐ 3, ○ 0. Dodatne točke (do 25): ✓ 25, ◐ 0, ○ 0; za vmesno predstavitev je mogočih do 10.
+V točkah osnovnih zahtev (100): ✓ 100, ◐ 0, ○ 0. Dodatne točke (do 25): ✓ 25, ◐ 0, ○ 0; za vmesno predstavitev je mogočih do 10.
+
+Prilogi: [A. Podatki in poslovni tokovi](porocilo/priloga-a-podatki-in-tokovi.md) in
+[B. Nastavitve vseh storitev](porocilo/priloga-b-nastavitve.md).
 
 ## Zgradba poročila
 

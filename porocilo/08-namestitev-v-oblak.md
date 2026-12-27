@@ -212,8 +212,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 
 ## Omejitve in naslednji koraki
 
-1. **V AKS še ni preizkušeno:** opozorila po e-pošti, skaliranje market-data, izpad enega od dveh podov markets ali
-   trading ter deljenje trga in razrešitev z INVALID prek spletnega vmesnika. Izmeriti je treba tudi, koliko
+1. **V AKS še ni preizkušeno:** skaliranje market-data, izpad enega od dveh podov markets ali trading, razrešitev z INVALID
+   prek gumba na strani trga in začasna ustavitev organizacije. Izmeriti je treba tudi, koliko
    procesorja in pomnilnika dodata market-data in observability.
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.

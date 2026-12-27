@@ -200,7 +200,7 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 
 ## Omejitve in naslednji koraki
 
-- V AKS še nismo poslali potrditvene pošte prek Gmaila in se še nismo prijavili s pravim računom Google.
+- V AKS se še nismo prijavili s pravim računom Google; potrditvena pošta prek Gmaila deluje ([8](08-namestitev-v-oblak.md#dokazi)).
 - Odjemalca pri Googlu je treba ustvariti ročno. Brez `GOOGLE_CLIENT_ID` in `GOOGLE_CLIENT_SECRET` v `IDENTITY_ENV` ter brez
   naslova pošiljatelja in prijave za pošto se Keycloak ne zažene. Lokalno povezava *Google* ne deluje, ker Google
   nadomestnega odjemalca ne pozna.
