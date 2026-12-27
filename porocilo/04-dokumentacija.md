@@ -15,7 +15,8 @@ Ustvarite tehnično dokumentacijo za projekt.
 
 ## Kaj smo naredili
 
-Dokumentacija je na treh ravneh:
+Začetna točka je [stran organizacije](https://github.com/RSO-ekipa10): kaj je Chance, kje začeti in po ena vrstica o vsakem
+repozitoriju. Dokumentacija je na treh ravneh:
 
 | Raven | Kje | Za koga |
 |---|---|---|

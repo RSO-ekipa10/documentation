@@ -69,8 +69,10 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   odhod je v repozitoriju database opisan postopek: izvoz revizijske sledi, ustavitev, izbris shem in vrstic v vsaki
   storitvi z izpisom, kaj je bilo izbrisano, in izbris organizacije v Keycloaku. Dogodki in kopije potečejo sami.
 
-**Nivo Kubernetes.** Model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori ločijo okolje
-in vrsto komponent (`prod`, `gateway`, `monitoring`), NetworkPolicy pa dovoli le potrebne povezave (prehod do
+**Nivo Kubernetes.** Tu smo izbrali model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori
+(`prod`, `gateway`, `monitoring`) zato ločijo okolje in dele platforme, organizacij pa namenoma ne; razlogi so v
+[analizi](#analiza). Kubernetes skrbi, da skupni podi dosežejo samo tisto, kar potrebujejo, in da jim ne zmanjka mesta.
+NetworkPolicy dovoli le potrebne povezave (prehod do
 storitev, storitve do svoje baze, posrednika in identitete, payments, markets in market-maker do notranjih vrat
 trading). V vrednostih prod so politike vklopljene v vseh štirinajstih chartih, v AKS pa jih uveljavlja Cilium.
 ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme zasesti `prod` (manj, kot ponuja eno
