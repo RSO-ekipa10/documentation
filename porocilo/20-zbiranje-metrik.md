@@ -17,9 +17,9 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 ## Kaj smo naredili
 
 En strežnik Prometheus zbira metrike podov, Grafana jih prikaže na treh nadzornih ploščah: pregled RED (rate,
-errors, duration) vseh storitev, RED ene storitve in dnevniki. Od desetih opozoril jih devet bere metrike: napake storitev,
+errors, duration) vseh storitev, RED ene storitve in dnevniki. Od enajstih opozoril jih devet bere metrike: napake storitev,
 izpad in polnjenje posrednika, naraščajoč zaostanek potrošnikov, notranje napake GraphQL, nenavadno ustvarjanje organizacij
-in cilj uspešnih zahtev. Deseto bere dnevnike.
+in cilj uspešnih zahtev. Dve bereta dnevnike.
 
 Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero odgovorijo, z istim modulom
 (`src/adapters/metrics/metrics.ts`, prom-client 15), zato so imena in vrata povsod enaka in ena nadzorna plošča bere vse.
@@ -92,12 +92,13 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
   uspešnih zahtev. RED ene storitve ima vrstico zasičenosti: zaostanek potrošnikov v JetStream, zaostanek zanke dogodkov
   (p99), bazen povezav (zasedene in čakajoče) in napake GraphQL po kodi.
 
-**Opozorila.** Grafana vsako minuto preveri deset pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
+**Opozorila.** Grafana vsako minuto preveri enajst pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
 zato je opozorilo vidno le kot *Firing*.
 
 | Opozorilo | Kdaj se sproži |
 |---|---|
 | `WithdrawalFailed` v dnevnikih | vsaj ena vrstica v zadnjih 5 minutah ([19](19-centralizirano-belezenje.md)) |
+| storitev piše napake v dnevnik | več kot 10 vrstic ravni error ali fatal v zadnjih 5 minutah |
 | storitev vrača napake | več kot 5 % odgovorov 5xx 2 minuti, pri več kot 0,05 zahteve na sekundo |
 | posrednik ne deluje | izvoznik NATS 2 minuti ne odgovarja ali nima nizov tokov |
 | disk JetStream se polni | tokovi 5 minut zasedajo več kot 80 % omejitve |
@@ -177,8 +178,23 @@ razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
 
   Prve zahteve na vsako pot po zagonu poda v tabeli ni, ker Prometheus novega niza ne šteje od nič. Take zahteve so
   počasnejše: polog, pri katerem je payments najprej prebral še ključe Keycloaka, je trajal 111 ms
-  ([sled](19-centralizirano-belezenje.md#dokazi)). Vrednosti veljajo za majhen promet: kaj je ozko grlo, bo pokazala šele
-  obremenitev.
+  ([sled](19-centralizirano-belezenje.md#dokazi)). Vrednosti veljajo za majhen promet.
+- **Obremenitev celotne aplikacije v AKS**, 27. 12. 2026 od 16.46 do 16.53. Skripta k6
+  ([observability](https://github.com/RSO-ekipa10/observability#load-test)) je z desetimi navideznimi uporabniki dveh organizacij
+  brala trge, portfelj in ponudbe ter občasno kupovala: 3530 zahtev, približno 8 na sekundo, neuspela ni nobena. Časi so izmerjeni
+  na računalniku, ki je poganjal skripto, zato vsebujejo tudi pot do gruče:
+
+  | Pot | p50 | p95 | Najdaljši |
+  |---|---|---|---|
+  | vse | 37 ms | 44 ms | 1,01 s |
+  | seznam trgov | 37 ms | 42 ms | 482 ms |
+  | en trg | 36 ms | 40 ms | 138 ms |
+  | portfelj | 40 ms | 50 ms | 1,01 s |
+  | ponudba za nakup | 37 ms | 41 ms | 817 ms |
+  | nakup | 51 ms | 58 ms | 59 ms |
+
+  Noben pod se ni znova zagnal. market-data je porabil največ 64 % rezerviranega procesorja, zato je ostal pri enem podu
+  ([7](07-helm-charts.md)).
 - **Optimizacija izvoza**, 26. 12. 2026. Izvoz bere audit stran za stranjo, funkcija pa teče v drugi regiji kot gruča.
   Dnevnik dostopa prehoda je za izvoz celotnega dnevnika organizacije (pet izvozov zapored) pokazal:
 
@@ -206,7 +222,8 @@ razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
 
 ## Omejitve in naslednji koraki
 
-1. Skripte za obremenitev celotne aplikacije še nismo pognali, zato naslednjega ozkega grla še ne poznamo. Poraba
+1. Naslednjega ozkega grla še ne poznamo: prehod omeji zahteve z enega naslova, zato je bila obremenitev z enega računalnika
+   premajhna, da bi ga pokazala. Poraba
    pomnilnika ob prvem vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
 2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.

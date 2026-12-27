@@ -261,6 +261,16 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 - **Isti izpad po popravku**, AKS, 27. 12. 2026. Pod baze je bil izbrisan ob 17.30.27, novi je bil pripravljen ob 17.30.40. V teh
   13 sekundah je obiskovalec dobil samo `503`, nobenega `500`; prvi pravilni odgovor je prišel po čakanju 1,2 s. Nobena storitev
   se ni znova zagnala, test celotne aplikacije pa je takoj zatem prestal vseh 44 preverjanj.
+- **Izguba enega od dveh podov**, AKS, 27. 12. 2026. Trgovec je v brskalniku vsakih nekaj sekund kupil ali prodal delnice, skripta pa
+  je obe storitvi vprašala štirikrat na sekundo:
+
+  | Storitev | Pod izbrisan | Nov pod pripravljen |
+  |---|---|---|
+  | markets | 17.08.42 | 17.08.45 |
+  | trading | 17.08.46 | 17.08.49 |
+
+  Od 17.03.30 do 17.10.27 je uspelo vseh 118 poslov. Na vseh 2876 vprašanj skripte sta storitvi odgovorili, najpočasneje v 1,0 s,
+  prehod pa ni vrnil nobenega `5xx`. Pod je bil izbrisan redno, zato je imel čas, da začeto delo konča.
 - **Štiri storitve, ena za drugo brez podov**, AKS, 26. 12. 2026. Vsako smo za pol minute ustavili, medtem ko sta skrbnica in
   trgovec vsake tri sekunde naredila osem stvari:
 
@@ -332,9 +342,10 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 ## Omejitve in naslednji koraki
 
-- Repliki prehoda, markets ali trading sta lahko na istem vozlišču, ker charti tega ne prepovejo; izpad vozlišča bi
-  takrat ustavil obe.
-- Izpada enega od dveh podov markets ali trading v AKS še nismo preizkusili. Če izgine celo vozlišče, drugi
-  pod zaklep za objavo prevzame šele po približno minuti; toliko dogodki zamujajo, izgubijo pa se ne.
+- Charti markets, trading in market-data prosijo, naj bosta poda na različnih vozliščih (`topologySpreadConstraints`), vendar tega ne
+  zahtevajo, zato se na enem samem vozlišču še vedno zaženeta oba. Pri prehodu te prošnje ni. Izpad vozlišča, na katerem sta obe
+  repliki, bi zato ustavil obe; 27. 12. 2026, pred to spremembo, sta bila poda markets in poda trading na istem.
+- Izpada celega vozlišča v AKS še nismo preizkusili. Če izgine, drugi pod zaklep za objavo prevzame šele po približno
+  minuti; toliko dogodki zamujajo, izgubijo pa se ne.
 - tenants, payments, audit in payment-provider tečejo v eni repliki. Hkratne zahteve omejijo samo ti, markets, trading
   in market-data pa še ne.

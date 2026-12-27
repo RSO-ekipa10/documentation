@@ -195,6 +195,9 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
   vrednosti delnic, zadnjimi posli in izplačili.
 - Deljenje trga v AKS, isti dan ob 19.41: povezava za vse je trg odprla brez prijave, povezava za izbrane osebe je neprijavljenega
   zavrnila, preklicana ni odprla ničesar.
+- Razrešitev z INVALID v AKS, 27. 12. 2026 ob 16.30, z gumbom na strani trga. Trgovec je kupil delnice DA za 1.000 kreditov in jih
+  500 prodal za 264,04. Po razrešitvi je imel spet 10.000 kreditov kot pred nakupom, ustvarjalec trga pa spet 50.000, skupaj z
+  10.000 krediti financiranja. V portfelju je izplačilo zapisano kot vračilo.
 
 Polog je potrjen na strani ponudnika in takoj viden v stanju:
 
@@ -206,5 +209,4 @@ Portfelj trgovca z odprtima položajema na obeh straneh trga:
 
 ## Omejitve in naslednji koraki
 
-- Razrešitve z INVALID prek gumba na strani trga v AKS še nismo preizkusili z brskalnikom.
 - Nakup z neznanim izidom je vezan na zavihek: v drugem zavihku ali po njegovem zaprtju ga trgovec preveri v portfelju.

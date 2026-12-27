@@ -113,6 +113,17 @@ Azure.
 - gateway: `tests/drift/replicas.test.ts` izriše chart z vrednostmi prod in preveri dve repliki oauth2-proxy,
   PodDisruptionBudget, ki izbere natanko njune pode, in posodobitev brez presežka; z vrednostmi dev in privzetimi eno
   repliko brez PodDisruptionBudget. Za Traefik preveri iste nastavitve v vrednostih uradnega charta.
+- **Samodejno skaliranje v AKS**, 27. 12. 2026. Iz market-data smo tri minute brali 25-krat na sekundo:
+
+  | Ura | Dogodek |
+  |---|---|
+  | 17.19.57 | začetek branj |
+  | 17.21.41 | poraba 208 % rezerviranega procesorja (meja je 120 %), zahtevan je drugi pod |
+  | 17.21.44 | drugi pod je pripravljen |
+  | 17.22.57 | konec branj |
+
+  Na vseh 4441 branj je storitev odgovorila z `200`, na 95 % v največ 44 ms. Od začetka obremenitve do zahteve za drugi pod je
+  minilo 104 s, ker meritve porabe zamujajo. Drugi pod se po obremenitvi ustavi, ko pet minut zadošča eden.
 - Charti: [tenants/helm](https://github.com/RSO-ekipa10/tenants/tree/main/helm),
   [broker/helm](https://github.com/RSO-ekipa10/broker/tree/main/helm),
   [observability/helm](https://github.com/RSO-ekipa10/observability/tree/main/helm),
@@ -120,6 +131,4 @@ Azure.
 
 ## Omejitve in naslednji koraki
 
-- Skaliranje market-data preverjajo testi charta (`tests/chart.test.ts`), v gruči pod obremenitvijo ga še nismo
-  preizkusili.
 - Okolje staging ni predvideno: produkcija je edino okolje v gruči, razvoj teče lokalno.
