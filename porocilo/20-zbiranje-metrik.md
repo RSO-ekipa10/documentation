@@ -219,6 +219,10 @@ razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
   `monitoring` in da jih Service nima.
 - gateway: test odstopanj (`tests/drift/chart-and-local.test.ts`) preveri vstopno točko `metrics` na vratih 9464, ki je
   LoadBalancer ne izpostavi in ki ne šteje lastnih zajemov, in da vrednosti ne ponovijo anotacij za odkrivanje.
+- **Nadzorna plošča `RED overview` med obremenitvenim testom**, AKS, 27. 12. 2026 od 16.46 do 16.53. Vidi se porast zahtev
+  pri trading in market-data, odgovorov 5xx ni, obremenitev je prikazana tudi po najemnikih.
+
+  ![Zahteve, napake in trajanje po storitvah med obremenitvenim testom](slike/obremenitev-v-grafani.png)
 
 ## Omejitve in naslednji koraki
 
