@@ -12,7 +12,7 @@ Razvijte in namestite serverless funkcijo za del aplikacije.
 |---|---|---|
 | Azure Functions, AWS Lambda ali Google Cloud Functions | ✓ | Azure Functions (Flex Consumption, programski model v4 za Node.js), repozitorij [audit-export](https://github.com/RSO-ekipa10/audit-export); teče kot aplikacija `chance-audit-export` |
 | Funkcija, ki se proži ob dogodku (npr. zahtevek HTTP) | ✓ | sprožilec HTTP `GET /api/audit-export`, preizkušen v Azure |
-| Opazovanje delovanja in prilagajanje zmogljivosti glede na obremenitev | ✓ | dve meritvi z obremenitvijo v Azure, dve prilagoditvi med njima in število instanc iz Application Insights ([dokazi](#dokazi)) |
+| Opazovanje delovanja in prilagajanje zmogljivosti glede na obremenitev | ✓ | pravilo skaliranja (8 izvozov na instanco, največ 5 instanc), po katerem je platforma med obremenitvijo sama dodala drugo instanco in jo pozneje opustila; dve meritvi v Azure in dve prilagoditvi med njima ([dokazi](#dokazi)) |
 
 ## Kaj smo naredili
 

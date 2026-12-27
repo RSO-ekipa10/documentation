@@ -22,7 +22,7 @@ različica ostane ali se vrne prejšnja ([6](06-cevovod-ci-cd.md)).
 | Sonda | Vprašanje | Kaj preveri | Posledica neuspeha |
 |---|---|---|---|
 | `/health/startup` | Ali se je zagon končal? | migracije so izvedene, strežnik posluša | Kubernetes počaka, druge sonde še ne tečejo |
-| `/health/ready` | Ali lahko sprejmem promet? | lastno bazo (`SELECT 1`) in pri bralcih dogodkov prvi poskus branja; med zaustavitvijo `503 shutting_down` | pod gre iz Service, ne dobi zahtev |
+| `/health/ready` | Ali lahko sprejmem promet? | lastno bazo (`SELECT 1`) in to, ali posrednik sprejme bralce dogodkov; med zaustavitvijo `503 shutting_down` | pod gre iz Service, ne dobi zahtev |
 | `/health/live` | Ali je proces živ? | samo proces, brez odvisnosti | Kubernetes pod znova zažene |
 
 Deli platforme imajo svoje sonde: Keycloak na vratih za upravljanje 9000 (`/health/started`, `/health/ready`,
@@ -31,10 +31,12 @@ sonde svojih uradnih slik.
 
 ## Kako deluje
 
-- **Zagon.** Storitev najprej odpre vrata, da sonda zagona dobi odgovor, nato izvede migracije. Dokler migracije tečejo,
-  sonda vrača 503; sonda zagona ima dovolj časa, da počasna migracija ne sproži ponovnega zagona: večina storitev 60 s,
+- **Zagon.** Vrstni red ni povsod enak. markets in trading najprej odpreta vrata in med migracijami sondi zagona vračata
+  503. tenants, payments, audit in market-data najprej izvedejo migracije in šele nato odprejo vrata, zato sonda do takrat ne
+  dobi odgovora. Za Kubernetes je oboje isto: zagon še traja. Sonda zagona ima dovolj časa, da počasna migracija ne sproži ponovnega zagona: večina storitev 60 s,
   markets 150 s, trading 11 minut, ker najprej do dvajsetkrat poskusi doseči bazo, Keycloak 5 minut.
-- **Zagon brez baze.** Storitev nanjo čaka omejen čas: payments poskusi desetkrat, trading dvajsetkrat, v razmiku 3 s. Nato
+- **Zagon brez baze.** Storitev nanjo čaka omejen čas: tenants, payments in audit poskusijo desetkrat, markets, trading in
+  market-data dvajsetkrat, v razmiku 3 s. Nato
   se proces konča in Kubernetes ga zažene znova.
 - **Zaustavitev.** Ob SIGTERM storitev takoj odgovori `503 shutting_down` na sondo pripravljenosti, počaka nekaj
   sekund, da Kubernetes pod umakne iz Service, nato dokonča tekoče zahteve in zapre povezave. Tako med posodobitvijo
@@ -42,12 +44,14 @@ sonde svojih uradnih slik.
 - **Zaustavitev med zagonom.** Dokler se zagon ne konča, SIGTERM proces konča takoj. V zabojniku je Node.js proces 1, ki
   mu jedro signala brez poslušalca ne preda, zato je pod, ustavljen sredi zagona, prej čakal na SIGKILL. Tako delajo
   markets, trading, market-data in market-maker.
-- **Bralci dogodkov.** markets, trading, market-data, market-maker in audit so pripravljeni šele, ko se konča prvi
-  poskus vsakega bralca. Če posrednik bralca nove različice zavrne, sonda vrača `503 not_ready`, dokler ne začne brati:
-  različica, ki bi samo odgovarjala na zahteve, zato ne zamenja prejšnje. Nedosegljiv posrednik ali tok, ki ga še ni,
-  pripravljenosti ne ustavi. Zavrnitev bralca, ki je že bral, gre samo v dnevnik.
-- **Časovne omejitve.** Vsaka sonda ima svoj `timeoutSeconds`, preverjanje baze pa svojo kratko časovno omejitev, zato
-  počasna baza ne zadrži sonde.
+- **Bralci dogodkov.** Če posrednik bralca nove različice zavrne, sonda vrača `503 not_ready`, dokler ne začne brati:
+  različica, ki bi samo odgovarjala na zahteve, zato ne zamenja prejšnje. markets, trading, market-data in market-maker so
+  pripravljeni šele, ko se konča prvi poskus vsakega bralca. payments in audit na prvi poskus ne čakata, ob zavrnitvi pa
+  nista več pripravljena. Nedosegljiv posrednik ali tok, ki ga še ni, pripravljenosti ne ustavi. Zavrnitev bralca, ki je že
+  bral, gre samo v dnevnik.
+- **Časovne omejitve.** Sonda pripravljenosti v trading, market-data in market-maker čaka 4 s, sonde PostgreSQL 5 s, druge
+  sonde storitev privzeto sekundo. Preverjanje baze lastne omejitve nima, veljata zanj omejitvi bazena povezav: 3 s za povezavo
+  in 5 s za poizvedbo. Kubernetes zato počasno bazo šteje za neuspelo sondo, še preden storitev sama odneha.
 
 ## Analiza
 

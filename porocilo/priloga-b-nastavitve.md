@@ -22,7 +22,7 @@ uporabi nadomestek v pomnilniku. Samo za lokalni zagon so še `LOCAL_TENANT_IDS`
 | `APP_ENV` | `production` | okolje | `local` dovoli lokalne nadomestke | vse |
 | `PORT` | 8080 | okolje | vrata HTTP | vse |
 | `METRICS_PORT` | 9464 | okolje | ločena vrata za `/metrics` | vse |
-| `LOG_LEVEL` | `info` | okolje; v payments, markets, trading, market-data in market-maker izvajanje | podrobnost dnevnika | vse |
+| `LOG_LEVEL` | `info` | izvajanje | podrobnost dnevnika | vse |
 | `SECRETS_DIR` | brez | okolje | mapa s skrivnostmi, ena datoteka na ključ | vse |
 | `SHUTDOWN_DELAY_MS` | 5000; market-maker 0 | okolje | kako dolgo po SIGTERM še streže, ko ni več pripravljena | vse |
 | `SERVICE_VERSION` | `unknown` | okolje, vgrajena v sliko | različica v sledeh, v prvih štirih tudi v dnevniku in metrikah | tenants, payments, audit, payment-provider, markets, trading, market-data, market-maker |
@@ -35,8 +35,8 @@ uporabi nadomestek v pomnilniku. Samo za lokalni zagon so še `LOCAL_TENANT_IDS`
 | `OUTBOX_POLL_MS` | 300 | okolje | premor prenosnika pri prazni izhodni tabeli | tenants, payments, markets, trading |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | obvezne | okolje | ključi, izdajatelj in prejemnik žetonov | tenants, payments, audit, markets, trading, market-data |
 | `AUTH_ROLES_CLAIM`, `AUTH_TENANT_CLAIM` | `realm_access.roles`, `organization` | okolje | kje v žetonu sta vloga na platformi in organizacija | iste |
-| `RUNTIME_CONFIG_POLL_MS` | 10 000 | okolje | kako pogosto se datoteka izvajanja prebere znova | tenants, payments, markets, trading, market-data, market-maker |
-| `RUNTIME_CONFIG_DIR` | brez | okolje | mapa z datoteko izvajanja in zastavicami | tenants, payments |
+| `RUNTIME_CONFIG_POLL_MS` | 10 000 | okolje | kako pogosto se datoteka izvajanja prebere znova | tenants, payments, audit, payment-provider, markets, trading, market-data, market-maker |
+| `RUNTIME_CONFIG_DIR` | brez | okolje | mapa z datoteko izvajanja in zastavicami | tenants, payments, audit, payment-provider |
 | `RUNTIME_CONFIG_FILE` | brez | okolje | datoteka izvajanja | markets, trading, market-data, market-maker |
 | `MAX_REQUESTS_IN_FLIGHT` | 100 | okolje | zahtev hkrati; naslednja dobi `503` | tenants, payments, audit, payment-provider |
 | `MAX_REQUESTS_IN_FLIGHT_PER_TENANT` | polovica prejšnje | okolje | koliko od teh sme biti ene organizacije; naslednja dobi `429` | tenants, payments, audit |
@@ -75,7 +75,8 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | `PROVIDER_API_KEY`, `WEBHOOK_SECRET` | obvezni | skrivnost | ključ trgovca in skrivnost za podpis webhookov |
 | `TRADING_DEBIT_TRANSPORT` | `grpc` | okolje | bremenitev prek `grpc` ali `rest` |
 | `TRADING_GRPC_URL`, `TRADING_BASE_URL` | po izbranem načinu | okolje | naslov storitve trading |
-| `KEYCLOAK_TOKEN_URL`, `KEYCLOAK_CLIENT_ID` | obvezni | okolje | žeton storitve za klic v trading |
+| `KEYCLOAK_TOKEN_URL` | obvezna | okolje | kje payments dobi žeton storitve za klic v trading |
+| `KEYCLOAK_CLIENT_ID` | `payments` | okolje | odjemalec za ta žeton |
 | `KEYCLOAK_CLIENT_SECRET` | obvezna | skrivnost | skrivnost tega odjemalca |
 | `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS`, `KEYCLOAK_TIMEOUT_MS` | 3000 | okolje | čas za en poskus klica |
 | `DEPOSIT_SUCCESS_URL`, `DEPOSIT_CANCEL_URL` | obvezni | okolje | kam plačilna stran vrne kupca |

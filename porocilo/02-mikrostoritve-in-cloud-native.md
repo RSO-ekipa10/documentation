@@ -11,7 +11,7 @@ arhitekture mikrostoritev ter jih namestite na gručo Kubernetes.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| IDE | ✓ | Visual Studio Code z ESLint in TypeScript |
+| IDE | ✓ | Visual Studio Code z ESLint in TypeScript; nastavitve in razhroščevanje opisujejo [navodila za lokalni razvoj](https://github.com/RSO-ekipa10/infrastructure/blob/main/local/README.md#in-the-editor) |
 | Struktura projekta po dobrih praksah | ✓ | `src/`, `tests/`, `contracts/`, `migrations/`, `helm/` v vsaki storitvi |
 | Razvojno okolje z vsemi datotekami | ✓ | `package.json` in `package-lock.json`, `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `Dockerfile`, `compose.yaml` |
 | Navodila za druge razvijalce | ✓ | razdelek "Run locally" v README vsake storitve |

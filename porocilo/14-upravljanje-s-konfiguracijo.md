@@ -17,13 +17,13 @@ Implementirajte koncepte za upravljanje konfiguracije.
 ## Kaj smo naredili
 
 Ista slika teče v vsakem okolju; razlikuje se le konfiguracija. Vsaka storitev ima en modul (`src/config.ts`), ki
-ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
+ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
 
 | Skupina | Primeri | Vir v gruči | Sprememba |
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
-| ključi izvajanja | `LOG_LEVEL`, `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), `LOG_LEVEL`, meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
+| ključi izvajanja | `LOG_LEVEL` (vseh sedem mikrostoritev in payment-provider), `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 | zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
 ## Kako deluje
@@ -36,6 +36,10 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   nato jo nadzoruje in vsakih nekaj sekund prebere znova. Napačna vrednost obdrži veljavno in se zapiše kot
   opozorilo. Varnostni stikali sta izjema: napačna ali prazna vrednost `QUOTING_ENABLED` bota ustavi, nikoli ga
   ne zažene, `AUTO_CLOSE_ENABLED` pa izklopi samodejno zapiranje trgov in to zapiše kot napako.
+- **Okolje prevlada nad datoteko.** Ključ, ki ga nastavi okolje, zato ostane do konca procesa. Chart payments je `LOG_LEVEL`
+  nastavljal na obeh mestih, sprememba v datoteki pa ni imela učinka; to smo opazili pri pregledu kode 27. 12. 2026. Shema
+  vrednosti zdaj ključa izvajanja v `env` ne sprejme. Pri payment-provider sprememba brez ponovnega zagona pomeni še nekaj
+  več: seje hrani v pomnilniku in bi jih zaradi podrobnejšega dnevnika izgubil.
 - **Pravila trgov brez ponovnega zagona.** markets iz priklopljene ConfigMap bere `LOG_LEVEL`, `MARKET_FUNDING_MIN`,
   `MARKET_FUNDING_MAX`, `MARKET_MIN_LEAD_MS`, `AUTO_CLOSE_ENABLED` in `AUTO_CLOSE_INTERVAL_MS`. Nova pravila veljajo
   od naslednje zahteve, obstoječi trgi ostanejo, kot so bili ustvarjeni. Če bi spodnja meja financiranja presegla
@@ -49,7 +53,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 
   ```yaml
   services:
-    payments: { settings: { "runtime.logLevel": debug, "runtime.forcePayoutFailure": true } }
+    payments: { settings: { "runtime.LOG_LEVEL": debug, "runtime.FORCE_PAYOUT_FAILURE": "true" } }
   ```
 
   Argo CD spremeni le ConfigMap izvajanja, kubelet osveži priklopljeno datoteko, storitev jo prebere, pod se ne zažene
@@ -155,7 +159,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
   [market-data](https://github.com/RSO-ekipa10/market-data#configuration).
 - Testi modula konfiguracije in nadzornika datoteke izvajanja (z lažno uro); branje skrivnosti iz datotek preveri
   `tests/secret-files.test.ts`, na primer v markets, trading in market-data.
-- Lokalni Kubernetes z Argo CD: `runtime.logLevel` in `runtime.forcePayoutFailure` storitve payments sta bila
+- Lokalni Kubernetes z Argo CD: stopnja beleženja in prikaz napake izplačila storitve payments sta bila
   spremenjena prek `apps/values.yaml`. ConfigMap je dobila novi vrednosti, storitev ju je prevzela med delovanjem
   (zapis `The runtime configuration changed` v dnevniku), pod je ostal isti, brez ponovnega zagona. Sprememba skrivnosti
   je znova zagnala samo storitev, ki ji pripada.

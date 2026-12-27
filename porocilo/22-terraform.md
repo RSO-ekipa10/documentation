@@ -92,6 +92,29 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
   načrt pokazal enaka števila ([infrastructure #8](https://github.com/RSO-ekipa10/infrastructure/pull/8)).
 - **Aplikacija funkcij**, 26. 12. 2026: `Apply complete! Resources: 11 added, 0 changed, 0 destroyed.` Dvajset minut pozneje je
   `deployments` vanjo [namestil kodo](https://github.com/RSO-ekipa10/deployments/actions/runs/51989786536) in izvoz je deloval.
+- **Primer načrta in izvedbe**, 26. 12. 2026: okolje `stop-later`, po katerem se gruča štiri ure po vklopu sama izklopi
+  ([8](08-namestitev-v-oblak.md)). Izpis je skrajšan, izpuščeno je označeno s tremi pikami.
+
+  ```text
+  $ terraform plan -out wait.tfplan
+  Terraform will perform the following actions:
+
+    # github_repository_environment.stop_later will be created
+    + resource "github_repository_environment" "stop_later" {
+        + environment         = "stop-later"
+        + repository          = "deployments"
+        + wait_timer          = 240
+        ...
+    # github_repository_environment_deployment_policy.stop_later_main will be created
+    + resource "github_repository_environment_deployment_policy" "stop_later_main" {
+        + branch_pattern = "main"
+        ...
+  Plan: 2 to add, 0 to change, 0 to destroy.
+
+  $ terraform apply wait.tfplan
+  Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+  ```
+
 - **Učinek v Azure:** [zagon `rollout`](https://github.com/RSO-ekipa10/deployments/actions/runs/51325714912) se je z
   novo identiteto prijavil in prebral stanje gruče.
 - **Prijava v rabi:** [vklop](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) je z njo v gručo namestil
