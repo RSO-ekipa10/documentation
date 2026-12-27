@@ -128,7 +128,9 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
   od 26. 12. 2026.
 - **Izgubljen odgovor.** Zahteva lahko uspe, odgovor pa se na poti izgubi. Denarnica zato takrat ne trdi, da dviga ni bilo: napiše,
   da izid še ni znan in da je isti znesek varno poslati še enkrat, ker ostane ključ `Idempotency-Key` isti. Tako je tudi pri
-  nakupu, prodaji in dejanjih skrbnika.
+  nakupu, prodaji in dejanjih skrbnika. Tak dvig ostane na strani tudi po osvežitvi, dokler ga uporabnik ne pošlje znova ali
+  pozabi. Ponovitev vrne prvi dvig, kar stran tudi napiše, sicer bi bil videti kot drugi. Pošlje se tudi, ko je stanje že
+  nižje od zneska, ker je prvi poskus kredite morda že vzel.
 - **Tipkovnica.** Obrazec ali vprašanje, ki nadomesti gumb, dobi fokus in ga ob preklicu, tipki Escape ali odgovoru
   vrne, zato fokus nikoli ne skoči na začetek strani.
 - **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, uradna slika nginx jo streže brez pravic root.
