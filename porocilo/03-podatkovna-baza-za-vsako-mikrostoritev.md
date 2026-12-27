@@ -28,8 +28,9 @@ payment-provider, web, prehod) baze nimajo.
 - **Postavitev baz.** Chart `database` namesti strežnik (StatefulSet z enim podom in 8 GiB diska) in po vsaki
   namestitvi požene opravilo (Job), ki ustvari manjkajoče vloge in baze, vlogam znova nastavi gesla iz Secreta in
   omejitve povezav ter vsem drugim odvzame pravice. Opravilo nikoli ničesar ne zbriše.
-- **Omejitve povezav.** Vsaka vloga sme imeti največ 10 povezav (Keycloak 20) od skupnih 100. Storitev drži največ 5
-  povezav na pod, zato gresta v omejitev dva poda: dve repliki markets ali stari in novi pod med posodobitvijo. trading
+- **Omejitve povezav.** Od skupnih 100 povezav jih sme vloga imeti 10, vloge storitev tenants, payments in audit 13, Keycloak
+  pa 20. Storitev drži največ 5 povezav na pod, zato gresta v omejitev dva poda: dve repliki markets ali stari in novi pod med
+  posodobitvijo. Tri storitve s 13 povezavami začnejo posodobitev s poskusnim podom (canary), ki ima bazen dveh. trading
   ima v produkciji prav tako dve repliki, a po 4 povezave, da dve ostaneta za ročne ukaze. Ena storitev, ki pušča
   povezave, ne more zasesti celotnega strežnika (pregrada, angl. bulkhead).
 - **Sheme v bazi.** Vsaka baza ima shemo `shared` za podatke, ki niso od enega najemnika (seznam najemnikov, izhodna
@@ -78,6 +79,18 @@ payment-provider, web, prehod) baze nimajo.
   žive v 0,9 s, število vrstic se je ujemalo v vseh šestih tabelah. Dan pozneje smo jo ponovili z več podatki in z novimi
   časovnimi omejitvami strežnika ([13](13-izolacija-in-toleranca-napak.md#dokazi)): iz kopije s 6,4 MB je trajala 1,3 s, vrstice so
   se spet ujemale.
+- **Kaj je v bazi**, na primer `tenants` ob obnovi 27. 12. 2026, vse po naših preizkusih v AKS. Živa in obnovljena baza sta
+  imeli enako vrstic:
+
+  | Tabela v shemi `shared` | Vrstic | Kaj je vrstica |
+  |---|---|---|
+  | `tenants` | 6 | organizacija z imenom, stanjem in različico |
+  | `memberships` | 11 | članstvo uporabnika v organizaciji z vlogo |
+  | `invite_codes` | 20 | vabilo z rokom in številom uporab |
+  | `outbox` | 57 | dogodek, ki je v isti transakciji nastal s spremembo |
+  | `identity_sync` | 0 | sprememba, ki še čaka na prenos v Keycloak |
+  | `schema_migrations` | 8 | izvedena datoteka SQL s kontrolno vsoto |
+
 - `scripts/test-backup.sh` na strežniku v Dockerju naredi kopijo, jo obnovi v prazen strežnik in primerja podatke,
   lastnike in pravice; neuspešna kopija ne izbriše dobrih. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.

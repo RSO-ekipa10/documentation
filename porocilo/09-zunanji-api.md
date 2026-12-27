@@ -66,4 +66,5 @@ izplačilo spodleti, payments objavi `WithdrawalFailed` in trading kredite vrne 
 ## Omejitve in naslednji koraki
 
 - Ponudnik hrani stanje v pomnilniku: po ponovnem zagonu ne pozna starih sej. payments tako sejo obravnava kot
-  izgubljeno in polog zaključi kot neuspešen.
+  izgubljeno in polog zaključi kot neuspešen. Tako se lahko konča tudi že plačan polog, če se ponudnik znova zažene, preden
+  payments izve za plačilo. Pravi ponudnik svoje seje hrani.
