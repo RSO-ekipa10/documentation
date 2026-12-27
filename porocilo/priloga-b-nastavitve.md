@@ -25,8 +25,8 @@ uporabi nadomestek v pomnilniku. Samo za lokalni zagon so še `LOCAL_TENANT_IDS`
 | `LOG_LEVEL` | `info` | okolje; v payments, markets, trading, market-data in market-maker izvajanje | podrobnost dnevnika | vse |
 | `SECRETS_DIR` | brez | okolje | mapa s skrivnostmi, ena datoteka na ključ | vse |
 | `SHUTDOWN_DELAY_MS` | 5000; market-maker 0 | okolje | kako dolgo po SIGTERM še streže, ko ni več pripravljena | vse |
-| `SERVICE_VERSION` | `unknown` | okolje, vgrajena v sliko | različica v dnevniku, metrikah in sledeh | tenants, payments, audit, payment-provider |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | brez, sledi se ne pošiljajo | okolje | kam gredo sledi | tenants, payments, audit, payment-provider |
+| `SERVICE_VERSION` | `unknown` | okolje, vgrajena v sliko | različica v sledeh, v prvih štirih tudi v dnevniku in metrikah | tenants, payments, audit, payment-provider, markets, trading, market-data, market-maker |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | brez, sledi se ne pošiljajo | okolje | kam gredo sledi | iste |
 | `DATABASE_URL` | obvezna | skrivnost | povezava do lastne baze | tenants, payments, audit, markets, trading, market-data |
 | `DATABASE_POOL_MAX` | 5; trading v produkciji 4 | okolje | največ povezav do baze na pod | iste |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | 5000 | okolje | najdaljši stavek v bazi | tenants, payments, audit |

@@ -93,7 +93,12 @@ približno dvanajstih dneh; 40 ur uporabe na mesec stane okoli 14 USD.
   pomnilnika, zato Kubernetes ve, koliko podov gre na vozlišče. Ob prvi namestitvi so zahteve na enem vozlišču zasedle
   99 % procesorja in 58 % pomnilnika. Načrtovali smo eno vozlišče, drugo pa samo za konice. Zahteva je rezervacija, ne
   poraba: tenants, payments, audit in trading so v AKS porabili vsak manj kot 10 tisočink jedra, zato mikrostoritve zdaj
-  rezervirajo po 25. Koliko vozlišč to prihrani, še nismo izmerili.
+  rezervirajo po 25. Vozlišča to ni prihranilo, ker sta medtem prišla še market-data in nadzor. 27. 12. 2026 so vsi podi skupaj
+  rezervirali 2,1 jedra, vozlišče pa jih ponudi 1,9. Dobro polovico (1,13) vzamejo sistemski podi AKS, `prod` 0,48, nadzor 0,26 in
+  prehod 0,12.
+- **Nadzor stane pomnilnik, ne procesorja.** Grafana, Prometheus, Loki, Tempo in Fluent Bit skupaj porabijo okoli 0,03 jedra in
+  610 MiB, od tega Grafana 340 MiB. Tečejo v gruči; upravljane Grafane v Azure nimamo, zato ob ustavljeni gruči plačamo le tri
+  majhne diske.
 - **Lahke komponente.** Velikost vozlišč omejuje študentski kredit, zato en strežnik PostgreSQL namesto sedmih, NATS
   namesto Kafke in Loki namesto Elasticsearch.
 - **Baza ostane v gruči.** Upravljan PostgreSQL bi tekel ves čas in bi po ceniku stal okoli 19 USD na mesec, za bazo,
@@ -146,7 +151,9 @@ ustavitev, ki jo je Azure potrdil po 1 minuti in 39 sekundah.
 | Argo CD | 1 min 13 s |
 | baza, posrednik in vse storitve | 59 s |
 
-Podatki so ustavitev preživeli: Keycloak je v bazi našel svoj realm in uvoz preskočil.
+Podatki so ustavitev preživeli: Keycloak je v bazi našel svoj realm in uvoz preskočil. Naslednji dan je
+[vklop](https://github.com/RSO-ekipa10/deployments/actions/runs/52126627844), pri katerem je Argo CD prinesel tudi nove različice
+sedmih delov, trajal 12 minut in 43 sekund.
 
 **Celotna aplikacija v brskalniku**, 26. 12. 2026. Avtomatiziran brskalnik je na javnem naslovu odigral tri osebe: skrbnico
 organizacije, trgovca in članico druge organizacije. En prehod ima okoli 40 preverjanj in traja eno minuto:
@@ -194,6 +201,20 @@ Kar preizkus ne pove, smo istega dne pregledali prek javnega naslova in v shramb
 - **observability.** Metrike, dnevniki in sledi se zbirajo; izmerjene vrednosti so v poglavjih
   [19](19-centralizirano-belezenje.md#dokazi) in [20](20-zbiranje-metrik.md#dokazi).
 
+**Obremenitev in izpadi**, 27. 12. 2026 med 16. in 18. uro. Test celotne aplikacije v brskalniku je pred temi preizkusi in po
+njih prestal vseh 44 preverjanj:
+
+| Preizkus | Izid | Več |
+|---|---|---|
+| deset hkratnih uporabnikov, 7 minut | 3.530 zahtev, nobena neuspešna, 95 % v 44 ms | [20](20-zbiranje-metrik.md) |
+| 25 branj na sekundo iz market-data | drugi pod, ko je poraba presegla mejo; po koncu spet eden | [7](07-helm-charts.md) |
+| izbrisan eden od dveh podov markets, nato trading | 118 poslov med tem, nobene napake; nov pod v 3 s | [13](13-izolacija-in-toleranca-napak.md) |
+| izbrisan pod baze | 13 s `503`, nato vse samo spet deluje | [13](13-izolacija-in-toleranca-napak.md#dokazi) |
+| obnova baze iz kopije poleg žive | 1,3 s, vse vrstice enake | [3](03-podatkovna-baza-za-vsako-mikrostoritev.md#dokazi) |
+| ustavljena organizacija | spremembe zavrnjene, branje in dvig delujeta | [10](10-vecnajemnistvo.md#dokazi) |
+| trg, razrešen z INVALID prek gumba | vsi imajo natanko toliko kreditov kot prej | [15](15-graficni-vmesnik.md) |
+| prijava z Googlom | uspela | [24](24-iam-oauth2-oidc.md#dokazi) |
+
 ## Ko kaj ne deluje
 
 Iz napak, ki smo jih v gruči ali pred njo res imeli:
@@ -212,9 +233,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 
 ## Omejitve in naslednji koraki
 
-1. **V AKS še ni preizkušeno:** skaliranje market-data, izpad enega od dveh podov markets ali trading, razrešitev z INVALID
-   prek gumba na strani trga in začasna ustavitev organizacije. Izmeriti je treba tudi, koliko
-   procesorja in pomnilnika dodata market-data in observability.
+1. **V AKS še ni preizkušeno:** izpad celega vozlišča ter obnova in odstranitev ene same organizacije. 27. 12. 2026 sta oba poda
+   markets in oba poda trading tekla na istem vozlišču, zato bi njegov izpad obe storitvi za nekaj časa ustavil.
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
-3. Po znižanju rezervacij znova prešteti vozlišča, izmeriti tudi strošek ustavljene gruče s podatki.
+3. Izmeriti je treba strošek ustavljene gruče, odkar so na njej podatki.
