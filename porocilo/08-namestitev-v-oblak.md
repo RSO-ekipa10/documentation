@@ -234,7 +234,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 ## Omejitve in naslednji koraki
 
 1. **V AKS še ni preizkušeno:** izpad celega vozlišča ter obnova in odstranitev ene same organizacije. 27. 12. 2026 sta oba poda
-   markets in oba poda trading tekla na istem vozlišču, zato bi njegov izpad obe storitvi za nekaj časa ustavil.
+   markets in oba poda trading tekla na istem vozlišču, zato bi njegov izpad obe storitvi za nekaj časa ustavil. Charta zdaj prosita, naj bosta poda na
+   različnih vozliščih ([13](13-izolacija-in-toleranca-napak.md)); v AKS tega še nismo pogledali.
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
 3. Izmeriti je treba strošek ustavljene gruče, odkar so na njej podatki.

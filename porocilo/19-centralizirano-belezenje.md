@@ -12,7 +12,7 @@ Implementirajte centraliziran sistem za beleženje in analizo dnevnikov.
 |---|---|---|
 | Orodje za zbiranje (ELK, Fluentd ali podobno) | ✓ | Fluent Bit → Loki → Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
 | Dnevniki vseh storitev na enem mestu | ✓ | Fluent Bit bere dnevnike podov v `prod`, `gateway` in `monitoring`; v AKS so v Lokiju vrstice vseh naših storitev ([dokazi](#dokazi)) |
-| Opozorila glede na vzorce v dnevnikih | ✓ | pravilo "WithdrawalFailed in the logs" |
+| Opozorila glede na vzorce v dnevnikih | ✓ | pravili "WithdrawalFailed in the logs" in "A service logs errors" |
 
 ## Kaj smo naredili
 
@@ -39,8 +39,8 @@ storitev ne pozna Lokija ali Fluent Bit.
 - **Revizijska sled po id.** audit hrani `correlationId` vsakega dogodka, skrbnik organizacije pa z
   `GET /v1/audit?correlationId=<id>` dobi vse dogodke ene operacije ([12](12-event-sourcing-in-cqrs.md)). Funkcija
   za izvoz pošlje svoj id korelacije z vsako stranjo, zato se izvoz najde tudi v dnevnikih storitve audit.
-- **Sledi (traces).** Dnevnik pove, kaj se je zgodilo, sled pa, kje je šel čas. tenants, payments, payment-provider in
-  audit z OpenTelemetry izmerijo vsako zahtevo in v njej klice drugih storitev, stavke SQL, čakanje na povezavo do baze in
+- **Sledi (traces).** Dnevnik pove, kaj se je zgodilo, sled pa, kje je šel čas. Vseh sedem mikrostoritev in
+  payment-provider z OpenTelemetry izmerijo vsako zahtevo in v njej klice drugih storitev, stavke SQL, čakanje na povezavo do baze in
   objavo dogodka. Id sledi potuje v glavi `traceparent`, pri dogodku kot glava sporočila, zato je zapis v revizijsko sled del
   sledi zahteve, ki je dogodek povzročila. Vsaka vrstica dnevnika zahteve ima `trace_id`.
 - **Kam gredo sledi.** Hrani jih Tempo v observability, tri dni kot dnevnike; sprejema OTLP prek HTTP. V Grafani vodi
@@ -52,8 +52,10 @@ storitev ne pozna Lokija ali Fluent Bit.
 - **Opozorilo.** Grafana vsako minuto izvede poizvedbo
   `sum(count_over_time({namespace="prod", app="payments"} |= "WithdrawalFailed" [5m]))` in sproži opozorilo, ko v
   zadnjih petih minutah najde vsaj eno vrstico. payments ob neuspelem izplačilu zapiše vrstico `warn`, ki se začne z
-  `WithdrawalFailed`, pravilo pa bere samo njene vrstice. Opozorilo gre na kontaktno točko po e-pošti; ujemajoče vrstice
-  so tudi zadnja plošča nadzorne plošče *Chance / Logs*.
+  `WithdrawalFailed`, pravilo pa bere samo njene vrstice. Ujemajoče vrstice so tudi zadnja plošča
+  nadzorne plošče *Chance / Logs*. Drugo pravilo za vsako storitev prešteje vrstice ravni error in fatal ter se sproži, ko jih je v
+  petih minutah več kot deset. Tako se pokažejo tudi napake dela, ki ne odgovarja na zahteve, na primer opravil v ozadju.
+  Neuspela objava dogodka se zapiše kot `warn` in se ponovi, zato je to pravilo ne šteje. Opozorilo je vidno v Grafani, po e-pošti pa se ne pošlje, ker strežnika SMTP ni.
 
 ## Analiza
 
@@ -88,7 +90,7 @@ storitev ne pozna Lokija ali Fluent Bit.
   aplikacij: prehoda (Traefik 7570, oauth2-proxy 3830), vseh naših storitev (na primer trading 4382, audit 1867, tenants 802,
   markets 388), spletnega vmesnika, Keycloaka, PostgreSQL, NATS in samega nadzora.
 - **En polog v dnevnikih in sledi**, AKS, 26. 12. 2026 ob 19.10.42. Uporabnik je v brskalniku položil kredite. Iskanje po
-  `trace_id` najde 11 vrstic treh storitev, iskanje po id zahteve pa tudi vrstici storitve trading, ki sledi še nima. Sled v
+  `trace_id` najde 11 vrstic treh storitev, iskanje po id zahteve pa tudi vrstici storitve trading, ki sledi takrat še ni imela. Sled v
   Tempu pokaže, kje je šel čas:
 
   | Od začetka | Trajanje | Storitev | Korak |
@@ -103,6 +105,7 @@ storitev ne pozna Lokija ali Fluent Bit.
 
   Na koncu iste sledi audit dogodek `DepositSucceeded` zapiše v revizijsko sled. Enako se v eni sledi vidi sprememba
   vloge člana: `PUT` v tenants traja 13 ms, objava dogodka čaka v izhodni tabeli do 262. milisekunde, zapis v audit traja 14 ms.
+- **En nakup v eni sledi**, AKS, 27. 12. 2026 ob 16.23: ista sled vodi skozi trading, market-maker, market-data in audit.
 - **Opozorilo iz dnevnikov v AKS**, 26. 12. 2026. Med [prikazom kompenzacije](13-izolacija-in-toleranca-napak.md#dokazi) je
   payments prvo vrstico `WithdrawalFailed` zapisal ob 19.50.01, Grafana pa je opozorilo sprožila ob 19.50.10.
 - payments: dogodek, ki konča polog, ima id zahteve, ki je polog ustvarila, ne webhooka (`tests/web/webhook-api.test.ts`);
@@ -118,7 +121,6 @@ storitev ne pozna Lokija ali Fluent Bit.
   iskalo v dnevnikih vseh storitev. Popravljeno pravilo
   ([observability #14](https://github.com/RSO-ekipa10/observability/pull/14)) bere samo vrstice storitve payments.
   Grafana pravila prebere le ob zagonu, zato zdaj sprememba pravil zamenja njen pod ([20](20-zbiranje-metrik.md)).
-- markets, trading, market-data in market-maker sledi še nimajo, zato se sled pri njih prekine. Prehod jih zna pošiljati, a
-  so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
+- Prehod sledi zna pošiljati, a so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
 - Poraba pomnilnika in diska pri Tempu je ocena; v gruči je še nismo izmerili.
 - Grafana nima nastavljenega strežnika SMTP: opozorilo je vidno kot *Firing*, e-pošta se še ne pošlje.

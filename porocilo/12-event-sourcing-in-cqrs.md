@@ -34,8 +34,8 @@ in zgodovino cen za grafikon. Ukazov nima, piše ga samo tok dogodkov.
   1, 2, 3 in tako naprej.
 - Vrste dogodkov na tokovih uporabnikov: `CreditsGranted`, `DepositCredited`, `WithdrawalDebited`,
   `WithdrawalRefunded`, `MarketFundingPaid`, `SharesBought`, `SharesSold`, `PositionSettled`, `PositionRefunded`,
-  `HoldingsReturned`, `PairsRedeemed`. Na tokovih bota: `BotFunded`, `BotSharesSold`, `BotSettled`, `BotVoided`,
-  `BotHoldingsReturned`, `PairsRedeemed`.
+  `HoldingsReturned`. Na tokovih bota: `BotFunded`, `BotSharesSold`, `BotSettled`, `BotVoided`,
+  `BotHoldingsReturned`.
 - Ti dogodki ostanejo v storitvi. Drugim storitvam trading objavi ločene, javne dogodke (`TradeExecuted`,
   `MarketSettled`, `WithdrawalRefunded`), da notranja oblika knjige ni del pogodbe.
 
