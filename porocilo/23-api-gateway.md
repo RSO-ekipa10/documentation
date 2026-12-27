@@ -13,7 +13,7 @@ Implementirajte API Gateway za centralizirano upravljanje dostopa do mikrostorit
 | Prehod kot enotna vstopna točka na robu gruče | ✓ | Traefik v3, repozitorij [gateway](https://github.com/RSO-ekipa10/gateway) |
 | Usmerjanje L7 po gostitelju ali poti | ✓ | HTTPRoute za vsako storitev, po predponi poti |
 | Terminacija TLS | ✓ | cert-manager; v AKS s certifikatom Let's Encrypt (HTTP-01), lokalno s samopodpisanim |
-| Avtentikacija in avtorizacija prek prehoda | ✓ | oauth2-proxy prek ForwardAuth: žeton in groba vloga za vsako pot |
+| Avtentikacija in avtorizacija prek prehoda | ✓ | oauth2-proxy prek ForwardAuth: veljaven žeton na vsaki zaščiteni poti, vloga `platform-admin` na poteh skrbnika platforme (seznam organizacij, ustavitev in ponovna aktivacija) |
 | Dodatna funkcionalnost (rate limiting, ...) | ✓ | omejevanje števila zahtev z glavo `RateLimit-Policy`, odstranjevanje glav, varnostne glave, časovne omejitve do storitev, metrike |
 | Delovanje z več storitvami prek URL-jev | ✓ | v AKS spletna stran in Keycloak na istem javnem naslovu; poti do API-jev z žetonom v Dockerju |
 
@@ -48,6 +48,10 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   5. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
   6. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
      vlogo skrbnika platforme, kjer je zahtevana.
+- **Vloga na prehodu.** Seznam organizacij, ustavitev in ponovno aktivacijo sme klicati samo skrbnik platforme, vsak drug
+  žeton dobi `403`, preden zahteva pride do tenants. Pri zadnjih dveh je id organizacije sredi poti
+  (`/v1/tenants/{id}/suspend`), zato je pravilo regularni izraz in ne predpona. Traefik izraza ne pripne na začetek in konec
+  poti, zato shema vrednosti zavrne izraz brez `^` in `$`.
 - **Zavrnjeno.** `/v1/internal`, `/admin` in `/realms/master` vedno vrnejo `403` (`deny-all`): notranji API-ji,
   skrbniška konzola Keycloaka in glavni realm so dosegljivi le znotraj gruče.
 - **TLS.** cert-manager pridobi certifikat Let's Encrypt prek izziva HTTP-01 skozi isti Gateway; HTTP se preusmeri
@@ -125,6 +129,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 - Lokalni Kubernetes (k3s), kjer je Argo CD iz praznega namestil prehod, cert-manager in Traefik, s samopodpisanim
   certifikatom: `/` vrne 200, HTTP preusmeri na HTTPS (301), Keycloak odgovori 200, `/v1/tenants` brez žetona 401,
   `/v1/internal` 403.
+- Vlogo na poti ustavitve preizkusi `tests/e2e/routing.test.ts` tudi z drugačnim zapisom iste poti (`//`, `..`, `%73`,
+  poševnica na koncu): skrbnik organizacije povsod dobi `403`, pot, ki besedo `suspend` samo vsebuje, pa ostane odprta.
 - Preizkus po namestitvi: oauth2-proxy odgovori in zavrne zahtevo brez žetona, Traefik pa navaden HTTP preusmeri na
   HTTPS.
 
@@ -137,4 +143,3 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
 - Repliki prehoda sta lahko na istem vozlišču: varujeta pred izpadom poda in med posodobitvijo, pred izpadom vozlišča pa ne
   zanesljivo.
 - Odgovori prehoda (401, 403, 429, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.
-- Histogram trajanja nima razreda pri 1 s, ki ga potrebuje cilj za zahteve ([20](20-zbiranje-metrik.md)).
