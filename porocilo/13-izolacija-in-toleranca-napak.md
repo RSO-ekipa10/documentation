@@ -257,7 +257,10 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
   Obiskovalec je napake videl 14 s. Ukrepati ni bilo treba: Kubernetes je pod postavil znova, storitve so se povezale
   same in vse so ostale pripravljene. Napačen je bil le odgovor: markets je javila `500`, kot da je pokvarjena sama.
   Zdaj markets ([markets #22](https://github.com/RSO-ekipa10/markets/pull/22)), trading in market-data odgovorijo s
-  `503` in `Retry-After`; poskusa v AKS po popravku še nismo ponovili.
+  `503` in `Retry-After`.
+- **Isti izpad po popravku**, AKS, 27. 12. 2026. Pod baze je bil izbrisan ob 17.30.27, novi je bil pripravljen ob 17.30.40. V teh
+  13 sekundah je obiskovalec dobil samo `503`, nobenega `500`; prvi pravilni odgovor je prišel po čakanju 1,2 s. Nobena storitev
+  se ni znova zagnala, test celotne aplikacije pa je takoj zatem prestal vseh 44 preverjanj.
 - **Štiri storitve, ena za drugo brez podov**, AKS, 26. 12. 2026. Vsako smo za pol minute ustavili, medtem ko sta skrbnica in
   trgovec vsake tri sekunde naredila osem stvari:
 

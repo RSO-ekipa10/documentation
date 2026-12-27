@@ -75,7 +75,9 @@ payment-provider, web, prehod) baze nimajo.
   tudi ob prvi namestitvi v AKS ([8](08-namestitev-v-oblak.md)).
 - `scripts/test-setup.sh` v repozitoriju database preveri postavitev vlog in baz na pravem strežniku.
 - **Obnova v AKS**, 26. 12. 2026: kopija vseh baz (188 KB) je nastala v 10 s, baza `tenants` je bila iz nje obnovljena poleg
-  žive v 0,9 s, število vrstic se je ujemalo v vseh šestih tabelah.
+  žive v 0,9 s, število vrstic se je ujemalo v vseh šestih tabelah. Dan pozneje smo jo ponovili z več podatki in z novimi
+  časovnimi omejitvami strežnika ([13](13-izolacija-in-toleranca-napak.md#dokazi)): iz kopije s 6,4 MB je trajala 1,3 s, vrstice so
+  se spet ujemale.
 - `scripts/test-backup.sh` na strežniku v Dockerju naredi kopijo, jo obnovi v prazen strežnik in primerja podatke,
   lastnike in pravice; neuspešna kopija ne izbriše dobrih. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.
