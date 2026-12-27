@@ -112,6 +112,10 @@ storitev ne pozna Lokija ali Fluent Bit.
   id ostane isti od zahteve prek bremenitve do dogodka, ki konča dvig (`tests/usecases/provider-events.test.ts`), tudi
   ko polog konča ozadno opravilo (`tests/usecases/jobs.test.ts`); migracija doda stolpec obstoječim shemam
   (`tests/integration/migrations.integration.test.ts`).
+- **Ena sled v dnevnikih petih storitev**, AKS, 27. 12. 2026 ob 19.39. Poizvedba v Grafani išče po `trace_id` odprtja trga
+  in najde 19 vrstic: markets, trading, audit, market-maker in market-data.
+
+  ![Vrstice ene sledi iz petih storitev v Grafani](slike/sled-v-dnevnikih.png)
 
 ## Omejitve in naslednji koraki
 
