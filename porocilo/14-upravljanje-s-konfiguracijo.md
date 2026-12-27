@@ -10,7 +10,7 @@ Implementirajte koncepte za upravljanje konfiguracije.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| Vsi parametri z namenom in privzeto vrednostjo | ✓ | razdelek "Configuration" v README vsake storitve |
+| Vsi parametri z namenom in privzeto vrednostjo | ✓ | skupna tabela v [prilogi B](priloga-b-nastavitve.md), podrobno v razdelku "Configuration" v README vsake storitve |
 | Konfiguracija ločena od kode, spremenljiva brez prevajanja in ponovne namestitve | ✓ | okoljske spremenljivke iz ConfigMap, skrivnosti v datotekah iz Secreta; ključi izvajanja v nadzorovani datoteki |
 | Več virov konfiguracije | ✓ | privzete vrednosti v kodi → datoteka izvajanja → okoljske spremenljivke; za skrivnosti datoteke iz Secreta |
 
@@ -203,7 +203,6 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v treh skupinah:
 
 ## Omejitve in naslednji koraki
 
-- Skupna tabela parametrov vseh storitev v tem poročilu.
 - Zamenjave skrivnosti v AKS še nismo preizkusili.
 - Branje ključev storitve markets preverjajo testi (`tests/adapters/runtime-config.test.ts`, `tests/config.test.ts`),
   spremembe med delovanjem v gruči pa še nismo naredili.

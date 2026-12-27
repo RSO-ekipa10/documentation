@@ -2,7 +2,7 @@
 
 | Obvezna | Točke | Stanje |
 |---|---|---|
-| da | 3 | ◐ nastaja sproti |
+| da | 3 | ✓ narejeno; dopolnjuje se z vsako spremembo |
 
 ## Zahteva
 
@@ -10,7 +10,7 @@ Ustvarite tehnično dokumentacijo za projekt.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| Vse relevantne informacije o aplikaciji po dobrih praksah | ◐ | ta repozitorij, README vsakega repozitorija, pogodbe API in dogodkov |
+| Vse relevantne informacije o aplikaciji po dobrih praksah | ✓ | ta repozitorij s prilogama, README vsakega repozitorija, pogodbe API in dogodkov |
 | Markdown ali drugo orodje za jasno organizacijo | ✓ | Markdown na GitHubu, diagrami Mermaid |
 
 ## Kaj smo naredili
@@ -19,7 +19,7 @@ Dokumentacija je na treh ravneh:
 
 | Raven | Kje | Za koga |
 |---|---|---|
-| Sistem | ta repozitorij: pregled, arhitektura, ena datoteka za vsako zahtevo | kdor želi razumeti celoto |
+| Sistem | ta repozitorij: pregled, arhitektura, ena datoteka za vsako zahtevo, prilogi o podatkih in tokovih ter o nastavitvah | kdor želi razumeti celoto |
 | Repozitorij | README vsakega repozitorija: kaj vsebuje, konfiguracija, zagon, testi, namestitev, omejitve | razvijalec, ki dela na eni storitvi |
 | Pogodbe | `contracts/` vsake storitve: OpenAPI za API, AsyncAPI za dogodke | kdor kliče storitev ali bere njene dogodke |
 
@@ -44,11 +44,11 @@ Dokumentacija je na treh ravneh:
 ## Dokazi
 
 - [Pregled sistema](00-uvod.md) in tabela zahtev v [README](../README.md).
+- [Priloga A](priloga-a-podatki-in-tokovi.md): kdo je lastnik katerih podatkov ter potek pologa, dviga in trga, tudi ko gre kaj narobe.
+- [Priloga B](priloga-b-nastavitve.md): vse nastavitve vseh storitev. Imena smo s programom primerjali s
+  seznami v README storitev; v tabelah manjkajo samo tri nastavitve za lokalni zagon, ki jih priloga omeni.
 - README vsakega repozitorija v organizaciji [RSO-ekipa10](https://github.com/RSO-ekipa10).
 
 ## Omejitve in naslednji koraki
 
-- Izvoz poročila v PDF za oddajo.
-- Diagrami: lastništvo podatkov (katera storitev ima katere podatke in kateri dogodek jih prenese) in tokovi pologa,
-  dviga in trga.
-- Skupna tabela konfiguracijskih parametrov vseh storitev ([14. Upravljanje s konfiguracijo](14-upravljanje-s-konfiguracijo.md)).
+- README storitev in prilogi so ločeni zapisi istih nastavitev, zato jih je treba ob novi nastavitvi dopolniti na obeh mestih.

@@ -34,6 +34,8 @@ organizacijami uporabnik preklopi s ponovno prijavo.
    INVALID, če na vprašanje ni mogoče odgovoriti. Trading v isti transakciji izplača zmagovalne delnice, pri INVALID pa
    trgovcem vrne vplačano; ustvarjalec trga dobi, kar ostane.
 
+Celoten potek trga, pologa in dviga med storitvami je narisan v [prilogi A](priloga-a-podatki-in-tokovi.md).
+
 ## Sistem od zunaj
 
 ```mermaid
