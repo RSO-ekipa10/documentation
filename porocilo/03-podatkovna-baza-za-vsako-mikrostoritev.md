@@ -14,7 +14,7 @@ Vsaki mikrostoritvi, ki potrebuje trajno shranjevanje podatkov, zagotovite lastn
 | Vsaka storitev s trajnimi podatki ima svojo bazo | ✓ | baze `tenants`, `payments`, `audit`, `markets`, `trading`, `market_data`, `keycloak` |
 | Ni neposrednega dostopa do tujih baz | ✓ | vsaka baza ima svojo prijavno vlogo; `CONNECT` je vsem drugim odvzet |
 | Storitve pišejo in berejo svoje podatke | ✓ | adapterji PostgreSQL v `src/adapters` vsake storitve |
-| Tabele in podatki | ✓ | migracije v mapi `migrations/` vsake storitve |
+| Tabele in podatki | ✓ | migracije v mapi `migrations/` vsake storitve; kdo je lastnik česa, je v [prilogi A](priloga-a-podatki-in-tokovi.md#kdo-ima-katere-podatke) |
 
 ## Kaj smo naredili
 
