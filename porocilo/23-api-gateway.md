@@ -48,6 +48,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   5. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
   6. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
      vlogo skrbnika platforme, kjer je zahtevana.
+  7. `retry`: če se povezava s podom storitve ne vzpostavi, poskusi znova, skupaj petkrat. Ker je zadnji, ponovitev ne šteje v
+     omejitev in žetona ne preverja še enkrat.
 - **Vloga na prehodu.** Seznam organizacij, ustavitev in ponovno aktivacijo sme klicati samo skrbnik platforme, vsak drug
   žeton dobi `403`, preden zahteva pride do tenants. Pri zadnjih dveh je id organizacije sredi poti
   (`/v1/tenants/{id}/suspend`), zato je pravilo regularni izraz in ne predpona. Traefik izraza ne pripne na začetek in konec
@@ -71,7 +73,7 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   povezava dovoli pridružitev, ostane zaprta.
 - **Storitve preverijo znova.** Storitev žeton vedno preveri tudi sama in vlogo v organizaciji preveri sama; prehod
   je prva, ne edina ovira.
-- **Časovne omejitve.** Traefik storitev opusti po 5 s brez povezave in po 30 s brez glav odgovora ter vrne `504`.
+- **Časovne omejitve.** Traefik na povezavo čaka pol sekunde, na glave odgovora pa 30 s, in nato vrne `504`.
   Telo odgovora, ki teče po glavah, se ne prekine.
 - **Metrike.** Traefik streže svoje metrike (`traefik_*`) na lastni vstopni točki `metrics`, vrata 9464. Ta ni `web`
   ne `websecure` in je ni v Service LoadBalancer, zato je ne doseže nobena pot prehoda in noben javni naslov
@@ -96,6 +98,11 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   30 s je več, zato počasna odvisnost najprej konča z lastnim odgovorom storitve (`503` ali `504` s kodo napake),
   `504` prehoda pa je zadnja možnost za storitev, ki obvisi. Krajša omejitev bi prekinila storitev sredi njenih
   ponovnih poskusov. Cena: obvisela storitev drži povezavo prehoda do 30 s.
+- **Ponovi se samo, kar do storitve ni prišlo.** Ko odpove vozlišče, Kubernetes njegove pode še do minute šteje za žive in prehod bi
+  jim pošiljal vsako drugo zahtevo. Zahteve, ki je že odšla, ne ponovimo, ker je storitev nakup ali dvig morda že opravila.
+  Poskusov je pet, ker razporejevalnik naslove izmenjuje med vsemi zahtevami in lahko ponovitev spet zadene mrtvi pod. V poskusu z
+  enim mrtvim naslovom od dveh in 25 zahtevami na sekundo je brez ponovitev spodletelo 54 % zahtev, s petimi poskusi 3 %. Najdaljše
+  čakanje je 2,5 s, prej je bilo 5 s.
 - **Metrike na ločenih vratih**, kot v storitvah: pot `/metrics` na javni vstopni točki bi bila od javnosti oddaljena
   eno napako v pravilih usmerjanja. Zajemi Prometheusa ne gredo v dnevnik dostopa in števce vstopne točke, sicer bi
   šteli kot promet.
@@ -120,6 +127,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   žetona vrne 401, `/v1/internal` 403, omejevanje vrne 429. Vsak razred poti odgovori z `RateLimit-Policy` svoje
   omejitve, tudi z 401, zavrnjena pot brez nje (`tests/e2e/ratelimit.test.ts`); storitev, ki glave odgovora zadrži
   več kot 30 s, dobi `504` prehoda (`tests/e2e/routing.test.ts`).
+- Mrtvi pod (`tests/e2e/dead-pod.test.ts`): markets ima še naslov, na katerem ni nikogar, payments pa takega, ki zahtevo sprejme in
+  povezavo brez odgovora prekine. Pri markets vsako zahtevo opravi drugi pod, tudi `POST`; pri payments dobi `502` in se ne ponovi.
 - Testi odstopanj (`tests/drift/chart-and-local.test.ts`): chart, izrisan z vrednostmi dev in prod, se ujema z lokalno
   postavitvijo v Dockerju (poti, prioritete, Middleware, nastavitve oauth2-proxy, različice slik, časovne omejitve);
   metrike so na lastni vstopni točki 9464, ki je LoadBalancer ne izpostavi.
@@ -147,4 +156,6 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
 - Repliki prehoda sta na različnih vozliščih, kadar sta na voljo dve. To je prošnja in ne zahteva: na enem samem vozlišču se zaženeta obe,
   in ko se drugo pridruži pozneje, ju narazen postavi šele naslednja posodobitev.
-- Odgovori prehoda (401, 403, 429, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.
+- Ponovni poskus pri drugem podu v AKS še ni preizkušen. Preverjanje žetona ga nima: če odpove vozlišče z enim od podov
+  oauth2-proxy, lahko del zahtev v tem času dobi `5xx`.
+- Odgovori prehoda (401, 403, 429, 502, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.

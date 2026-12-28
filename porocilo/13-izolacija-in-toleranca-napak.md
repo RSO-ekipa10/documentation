@@ -37,7 +37,7 @@ posredniku, dokler bralec ne pride nazaj. Večkorakne operacije čez več storit
 | tenants → Keycloak | da, `KEYCLOAK_TIMEOUT_MS` (3 s) na poskus | da, do 3 poskusi; klici so idempotentni | da |
 | tenants → markets (deljena povezava) | da, `MARKETS_TIMEOUT_MS` (3 s) na poskus samo za vprašanje; žeton storitve pred njim pod `KEYCLOAK_TIMEOUT_MS` | da, do 3 poskusi; klic samo vpraša | da, ločen za markets in za žeton pri Keycloaku |
 | audit-export → audit (prek prehoda) | da, na stran, in rok za celoten izvoz | samo ob napaki omrežja, časovni omejitvi in `502`, `503`, `504`; upošteva `Retry-After`; `503 tenant_not_ready` ene organizacije nikoli | en za vse izvoze instance; šteje samo izpade storitve audit |
-| prehod Traefik → storitve | povezava 5 s, glave odgovora 30 s; nato `504` | ne | ne |
+| prehod Traefik → storitve | povezava 0,5 s, glave odgovora 30 s; nato `504` | do 5 poskusov, samo kadar se povezava ni vzpostavila | ne |
 
 Ponovni poskusi čakajo vse dlje (eksponentno) z naključnim odmikom (jitter), da se odjemalci ne sinhronizirajo.
 
@@ -288,6 +288,8 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
   Poskus je pokazal tudi slabost: druga replika prvo minuto ne pomaga dovolj. Kubernetes vozlišča v tem času še ni označil kot
   nedosegljivega, zato je prehod del zahtev še pošiljal mrtvemu podu in po petih sekundah vrnil `504`. Naslednja zahteva je uspela.
+  Zato prehod zdaj na povezavo čaka le pol sekunde in poskusi znova ([23](23-api-gateway.md)). To smo preizkusili v Dockerju, v AKS
+  poskusa še nismo ponovili.
 - **Štiri storitve, ena za drugo brez podov**, AKS, 26. 12. 2026. Vsako smo za pol minute ustavili, medtem ko sta skrbnica in
   trgovec vsake tri sekunde naredila osem stvari:
 
