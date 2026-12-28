@@ -68,6 +68,7 @@ flowchart LR
   gw --> provider["payment-provider<br/>zunanji API"]
 
   payments -->|"HTTP: plačila, izplačila"| provider
+  payments -->|"HTTPS: menjalni tečaji"| rates["ExchangeRate-API<br/>zunanji API"]
   provider -.->|"podpisani webhook"| gw
   payments -->|"gRPC: bremenitev"| trading
   markets -->|"HTTP: financiranje"| trading

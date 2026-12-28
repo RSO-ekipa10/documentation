@@ -78,7 +78,9 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | `KEYCLOAK_TOKEN_URL` | obvezna | okolje | kje payments dobi žeton storitve za klic v trading |
 | `KEYCLOAK_CLIENT_ID` | `payments` | okolje | odjemalec za ta žeton |
 | `KEYCLOAK_CLIENT_SECRET` | obvezna | skrivnost | skrivnost tega odjemalca |
-| `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS`, `KEYCLOAK_TIMEOUT_MS` | 3000 | okolje | čas za en poskus klica |
+| `EXCHANGE_RATE_API_KEY` | brez | skrivnost | ključ za menjalne tečaje; brez njega jih payments ne bere |
+| `EXCHANGE_RATE_API_URL` | `https://v6.exchangerate-api.com` | okolje | storitev z menjalnimi tečaji, samo HTTPS |
+| `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS`, `KEYCLOAK_TIMEOUT_MS`, `EXCHANGE_RATE_TIMEOUT_MS` | 3000 | okolje | čas za en poskus klica |
 | `DEPOSIT_SUCCESS_URL`, `DEPOSIT_CANCEL_URL` | obvezni | okolje | kam plačilna stran vrne kupca |
 | `JOB_POLL_MS` | 1000 | okolje | premor opravil v ozadju |
 | `FORCE_PAYOUT_FAILURE` | `false` | izvajanje | izplačila namenoma spodletijo, za prikaz povračila |

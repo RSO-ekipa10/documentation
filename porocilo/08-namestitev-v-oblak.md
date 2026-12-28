@@ -215,6 +215,17 @@ njih prestal vseh 44 preverjanj:
 | trg, razrešen z INVALID prek gumba | vsi imajo natanko toliko kreditov kot prej | [15](15-graficni-vmesnik.md) |
 | prijava z Googlom | uspela | [24](24-iam-oauth2-oidc.md#dokazi) |
 
+**Drugi krog**, 28. 12. 2026 med 9.45 in 10.45. Test celotne aplikacije je na začetku in na koncu prestal vseh 44 preverjanj.
+
+| Preizkus | Izid | Več |
+|---|---|---|
+| menjalni tečaji iz zunanje storitve | denarnica pokaže tri valute; en klic za vse pode | [9](09-zunanji-api.md#dokazi) |
+| ponovni zagon enega od dveh vozlišč | storitve z enim podom do 90 s nedosegljive, ostale z nekaj napakami; vse nazaj brez posega | [13](13-izolacija-in-toleranca-napak.md#dokazi) |
+| ena organizacija obnovljena iz kopije, nato odstranjena | druge nedotaknjene | [10](10-vecnajemnistvo.md#dokazi) |
+| nova skrivnost med delovanjem | znova se zaženeta samo storitvi, ki jo uporabljata | [14](14-upravljanje-s-konfiguracijo.md#dokazi) |
+| raven dnevnika med delovanjem | spremenjena in vrnjena brez ponovnega zagona | [14](14-upravljanje-s-konfiguracijo.md#dokazi) |
+| nova različica prehoda | 10.776 zahtev v 15 minutah, nobena neuspešna | [23](23-api-gateway.md#dokazi) |
+
 ## Ko kaj ne deluje
 
 Iz napak, ki smo jih v gruči ali pred njo res imeli:
@@ -233,9 +244,9 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 
 ## Omejitve in naslednji koraki
 
-1. **V AKS še ni preizkušeno:** izpad celega vozlišča ter obnova in odstranitev ene same organizacije. 27. 12. 2026 sta oba poda
-   markets in oba poda trading tekla na istem vozlišču, zato bi njegov izpad obe storitvi za nekaj časa ustavil. Charta zdaj prosita, naj bosta poda na
-   različnih vozliščih ([13](13-izolacija-in-toleranca-napak.md)); v AKS tega še nismo pogledali.
+1. **V AKS še ni preizkušeno:** izpad vozlišča, na katerem teče baza, in obnova celega strežnika. Znova zagnali smo le vozlišče brez
+   baze ([13](13-izolacija-in-toleranca-napak.md#dokazi)).
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
-   jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD.
+   jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD. 28. 12. 2026 je zadnji od treh zamudil še več: namesto ob
+   3.17 je prišel ob 10.52 in po kopiji baz ugasnil gručo, ki smo jo zjutraj vklopili.
 3. Izmeriti je treba strošek ustavljene gruče, odkar so na njej podatki.

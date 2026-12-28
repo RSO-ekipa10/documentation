@@ -33,7 +33,7 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
 | Vabila | `/organization/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom |
 | Člani | `/organization/members` | skrbnik organizacije | člani in sprememba vloge |
 | Revizijska sled | `/audit` | skrbnik organizacije | vnosi od najnovejšega, filter, podrobnosti vnosa, preverjanje verige, izvoz v datoteko |
-| Denarnica | `/wallet` | člani | stanje, polog, dvig |
+| Denarnica | `/wallet` | člani | stanje, njegova okvirna vrednost v drugih valutah, polog, dvig |
 | Vrnitev s plačila | `/deposits/success`, `/deposits/cancelled` | člani | spremlja polog do končnega stanja |
 | Trgi | `/markets` | člani | seznam trgov s ceno DA in prometom, filter po stanju; skrbnik ustvari osnutek in določi, kdo sme trg deliti |
 | Trg | `/markets/:id` | člani | cena in njena zgodovina, nakup in prodaja delnic, povezave za deljenje; skrbnik odpre, zapre, razreši z DA, NE ali INVALID |

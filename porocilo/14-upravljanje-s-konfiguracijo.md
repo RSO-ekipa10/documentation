@@ -22,7 +22,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
 | Skupina | Primeri | Vir v gruči | Sprememba |
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
-| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
+| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET`, `EXCHANGE_RATE_API_KEY` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
 | ključi izvajanja | `LOG_LEVEL` (vseh sedem mikrostoritev in payment-provider), `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 | zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
@@ -114,8 +114,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
   zahteve (`MAX_REQUESTS_IN_FLIGHT`) in čas poizvedbe (`DATABASE_STATEMENT_TIMEOUT_MS`) so v vrednostih charta; storitev
   jih ob zagonu preveri in se z vrednostjo zunaj meja ne zažene ([13](13-izolacija-in-toleranca-napak.md)).
 - **Časovne omejitve klicev so nastavitve.** tenants ima `KEYCLOAK_TIMEOUT_MS` in `MARKETS_TIMEOUT_MS`, payments
-  `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS` in `KEYCLOAK_TIMEOUT_MS` (privzeto 3 s, od 100 ms do 60 s) za en poskus
-  klica. `MARKETS_TIMEOUT_MS` velja samo
+  `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS`, `KEYCLOAK_TIMEOUT_MS` in `EXCHANGE_RATE_TIMEOUT_MS` (privzeto 3 s, od 100 ms do 60 s) za
+  en poskus klica. `MARKETS_TIMEOUT_MS` velja samo
   za vprašanje storitvi markets; žeton storitve zanj tenants dobi prej, pod `KEYCLOAK_TIMEOUT_MS`. Vrata metrik `METRICS_PORT`
   (privzeto 9464) ne smejo biti enaka vratom API-ja; chart se z enakimi vrati ne izriše.
 
@@ -191,6 +191,30 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
   | payments prevzame prejšnjo vrednost | 20.07.56, po 42 s |
 
   Pod je ves čas isti. Kaj se je vmes dogajalo z dvigi, je v poglavju [13](13-izolacija-in-toleranca-napak.md#dokazi).
+- **Raven dnevnika brez ponovnega zagona v AKS**, 28. 12. 2026. tenants in payments sta nekaj minut pisala samo opozorila, brez vrstic
+  o zahtevah:
+
+  | Dogodek | Čas |
+  |---|---|
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/26) z `runtime.LOG_LEVEL: warn` združen | 9.58.37 |
+  | payments in tenants prevzameta novo raven | 10.01.15 in 10.01.25 |
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/27), ki vrednost odstrani, združen | 10.05.14 |
+  | vrstice o zahtevah so spet v dnevniku | 10.07.38 |
+
+  Poda sta ves čas ista. Traja dlje kot 26. 12., ker gre pri storitvah s poskusnim podom tudi sprememba nastavitve najprej skozenj.
+- **Zamenjava skrivnosti v AKS**, 28. 12. 2026. Skrivnost, s katero ponudnik podpisuje webhooke in payments podpis preveri, je dobila novo
+  vrednost v obeh organizacijskih skrivnostih GitHub, workflow `cluster` z akcijo `secrets` pa jo je v 55 s prinesel v gručo.
+  Znova sta se zagnala samo payments in payment-provider. Trije uporabniki so aplikacijo medtem uporabljali naprej:
+
+  | Dejanje | Izid |
+  |---|---|
+  | stran, trgi, cene, nakup, portfelj, revizijska sled | vseh 82 krogov uspešnih |
+  | začetek pologa | približno 8 s `503 provider_unavailable`, sicer uspešen |
+  | plačilo pologa v brskalniku | 61 od 62 uspešnih |
+  | dvig | 81 izplačanih, 1 povrnjen |
+
+  Eno plačilo in eno izplačilo sta se izgubila s ponudnikom, ki svoje stanje hrani v pomnilniku ([9](09-zunanji-api.md)). Krediti dviga so
+  se s kompenzacijo vrnili.
 - **Nova funkcija najprej za eno organizacijo**, AKS, 26. 12. 2026. Pridružitev prek deljene povezave je bila v gruči, a izklopljena.
   Uporabnica brez organizacije se je poskušala pridružiti prvi organizaciji, trgovec pa drugi:
 
@@ -207,6 +231,5 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
 
 ## Omejitve in naslednji koraki
 
-- Zamenjave skrivnosti v AKS še nismo preizkusili.
 - Branje ključev storitve markets preverjajo testi (`tests/adapters/runtime-config.test.ts`, `tests/config.test.ts`),
   spremembe med delovanjem v gruči pa še nismo naredili.
