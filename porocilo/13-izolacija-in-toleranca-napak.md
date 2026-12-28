@@ -59,6 +59,12 @@ tenants, payments in audit sme ena organizacija zasesti največ polovico teh mes
 ([10](10-vecnajemnistvo.md)). Zahteva zasede mesto šele, ko je prispela v celoti, zato ga napol poslana ne drži.
 Preverjanji zdravja nista nikoli zavrnjeni.
 
+**Omejitve na dan.** Vsaka sprememba zapiše dogodek, ki v toku ostane 30 dni, tok pa je skupen vsem organizacijam. Omejitev zahtev
+na prehodu ga ne varuje: kdor bi ves dan trgoval z najmanjšimi zneski, bi tok napolnil sam. Zato v drsečih 24 urah velja: v trading
+300 poslov na uporabnika in 1000 na organizacijo, v markets 50 novih trgov na organizacijo in 50 povezav za deljenje na osebo.
+Naslednja zahteva dobi `429` in `Retry-After`, ponovitev z znanim ključem pa svoj prvi odgovor. Poravnave, vračila in ponudbe bota
+omejitve nimajo.
+
 **Baza.** Poizvedba ima 5 s, neaktivna transakcija najmanj 10 s. PostgreSQL to omejitev uveljavlja sam, zato zamrznjena
 baza ne uveljavi ničesar: gonilnik po dodatni sekundi obupa in povezavo zapre. Nedosegljiva ali zasedena baza je v vseh
 šestih storitvah z bazo `503 database_unavailable` z `Retry-After`, ne `500` (v GraphQL ista koda v napaki, v gRPC
