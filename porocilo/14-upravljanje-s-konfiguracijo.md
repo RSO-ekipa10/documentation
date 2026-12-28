@@ -191,6 +191,30 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
   | payments prevzame prejšnjo vrednost | 20.07.56, po 42 s |
 
   Pod je ves čas isti. Kaj se je vmes dogajalo z dvigi, je v poglavju [13](13-izolacija-in-toleranca-napak.md#dokazi).
+- **Raven dnevnika brez ponovnega zagona v AKS**, 28. 12. 2026. tenants in payments sta nekaj minut pisala samo opozorila, brez vrstic
+  o zahtevah:
+
+  | Dogodek | Čas |
+  |---|---|
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/26) z `runtime.LOG_LEVEL: warn` združen | 9.58.37 |
+  | payments in tenants prevzameta novo raven | 10.01.15 in 10.01.25 |
+  | [pull request](https://github.com/RSO-ekipa10/deployments/pull/27), ki vrednost odstrani, združen | 10.05.14 |
+  | vrstice o zahtevah so spet v dnevniku | 10.07.38 |
+
+  Poda sta ves čas ista. Traja dlje kot 26. 12., ker gre pri storitvah s poskusnim podom tudi sprememba nastavitve najprej skozenj.
+- **Zamenjava skrivnosti v AKS**, 28. 12. 2026. Skrivnost, s katero ponudnik podpisuje webhooke in payments podpis preveri, je dobila novo
+  vrednost v obeh organizacijskih skrivnostih GitHub, workflow `cluster` z akcijo `secrets` pa jo je v 55 s prinesel v gručo.
+  Znova sta se zagnala samo payments in payment-provider. Trije uporabniki so aplikacijo medtem uporabljali naprej:
+
+  | Dejanje | Izid |
+  |---|---|
+  | stran, trgi, cene, nakup, portfelj, revizijska sled | vseh 82 krogov uspešnih |
+  | začetek pologa | približno 8 s `503 provider_unavailable`, sicer uspešen |
+  | plačilo pologa v brskalniku | 61 od 62 uspešnih |
+  | dvig | 81 izplačanih, 1 povrnjen |
+
+  Eno plačilo in eno izplačilo sta se izgubila s ponudnikom, ki svoje stanje hrani v pomnilniku ([9](09-zunanji-api.md)). Krediti dviga so
+  se s kompenzacijo vrnili.
 - **Nova funkcija najprej za eno organizacijo**, AKS, 26. 12. 2026. Pridružitev prek deljene povezave je bila v gruči, a izklopljena.
   Uporabnica brez organizacije se je poskušala pridružiti prvi organizaciji, trgovec pa drugi:
 
@@ -207,6 +231,5 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
 
 ## Omejitve in naslednji koraki
 
-- Zamenjave skrivnosti v AKS še nismo preizkusili.
 - Branje ključev storitve markets preverjajo testi (`tests/adapters/runtime-config.test.ts`, `tests/config.test.ts`),
   spremembe med delovanjem v gruči pa še nismo naredili.

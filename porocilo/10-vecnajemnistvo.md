@@ -163,6 +163,20 @@ Za vsak nivo smo primerjali tri modele:
   organizacijo označil s `(suspended)`, stran trga pa članici pove, kaj še lahko naredi:
 
   ![Stran trga v ustavljeni organizaciji](slike/ustavljena-organizacija.png)
+- **Ena organizacija obnovljena in odstranjena v AKS**, 28. 12. 2026. Za to smo naredili novo organizacijo s pologom 500 kreditov in
+  dvigom 100. Najprej smo v živi bazi izbrisali njena plačila, kot bi se nekdo zmotil:
+
+  | Ura | Dogodek | Kaj vidi članica |
+  |---|---|---|
+  | 10.15.26 | polog in dvig izbrisana | `404 deposit_not_found` in `404 withdrawal_not_found` |
+  | 10.15.42 | začetek obnove iz kopije, narejene pred brisanjem | |
+  | 10.15.45 | obnova končana v 2,2 s | polog in dvig sta spet tam |
+
+  Obnovljene vrstice so do zadnjega znaka enake prejšnjim, v 152 tabelah drugih organizacij pa se število vrstic ni spremenilo.
+  Nato je skrbnik platforme organizacijo ustavil in `tenant.sh remove` jo je v eni sekundi odstranil iz vseh šestih storitev (19
+  tabel in 7 vrstic skupnih tabel). V nobeni bazi ni ostala njena shema, nazadnje je bila izbrisana še v Keycloaku. Članica je na seznamu
+  svojih organizacij ne vidi več in se vanjo ne more prijaviti. Druge organizacije so medtem trgovale naprej, veriga revizijske sledi
+  ene od njih s 19.328 vnosi je ostala cela.
 
 ## Omejitve in naslednji koraki
 
@@ -171,6 +185,5 @@ Za vsak nivo smo primerjali tri modele:
   povezavo market-data z bazo. Da market-data v AKS bere iz posrednika in da Prometheus zajema metrike storitev, smo
   videli posebej ([8](08-namestitev-v-oblak.md#dokazi), [20](20-zbiranje-metrik.md#dokazi)).
 - Delež hkratnih zahtev na organizacijo imajo tenants, payments in audit; trading, markets in market-data ga še nimajo.
-- Obnova in odstranitev ene organizacije v gruči še nista bili izvedeni.
 - Nadzorne plošče Grafane že filtrirajo dnevnike in število zahtev po najemniku; s podatki dveh organizacij iz AKS jih še
   nismo pokazali ([19](19-centralizirano-belezenje.md), [20](20-zbiranje-metrik.md)).

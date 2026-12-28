@@ -131,15 +131,20 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   `/v1/internal` 403.
 - Vlogo na poti ustavitve preizkusi `tests/e2e/routing.test.ts` tudi z drugačnim zapisom iste poti (`//`, `..`, `%73`,
   poševnica na koncu): skrbnik organizacije povsod dobi `403`, pot, ki besedo `suspend` samo vsebuje, pa ostane odprta.
+- **Do oauth2-proxy pride samo Traefik**, AKS, 28. 12. 2026. Iz poda payments, ki sme pošiljati kamorkoli, Keycloak odgovori `200`,
+  oauth2-proxy pa v štirih sekundah ne odgovori, ker povezavo zavrže NetworkPolicy. Zahteva od zunaj brez žetona gre skozi Traefik in
+  dobi njegov `401`.
+- **Nova različica prehoda v AKS**, 28. 12. 2026 ob 10.09. Skripta je petnajst minut štirikrat na sekundo vprašala tri poti skozi prehod.
+  Vseh 10.776 zahtev je dobilo pravilen odgovor, najpočasnejša v 0,64 s. Po posodobitvi je na vsakem od
+  dveh vozlišč po en pod Traefika in oauth2-proxy; prej so vsi štirje tekli na istem.
 - Preizkus po namestitvi: oauth2-proxy odgovori in zavrne zahtevo brez žetona, Traefik pa navaden HTTP preusmeri na
   HTTPS.
 
 ## Omejitve in naslednji koraki
 
-- V AKS še ni preizkušena zavrnitev povezave do oauth2-proxy, ki je NetworkPolicy ne dovoli.
 - Naslov odgovarja samo, ko je gruča vklopljena ([8](08-namestitev-v-oblak.md)).
 - Omejevanje šteje po naslovu odjemalca in repliki Traefika, ne po najemniku; z dvema replikama lahko odjemalec dobi
   skozi do dvakratno omejitev. Ustvarjanje organizacij zato natančno omeji še tenants.
-- Repliki prehoda sta lahko na istem vozlišču: varujeta pred izpadom poda in med posodobitvijo, pred izpadom vozlišča pa ne
-  zanesljivo.
+- Repliki prehoda sta na različnih vozliščih, kadar sta na voljo dve. To je prošnja in ne zahteva: na enem samem vozlišču se zaženeta obe,
+  in ko se drugo pridruži pozneje, ju narazen postavi šele naslednja posodobitev.
 - Odgovori prehoda (401, 403, 429, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.

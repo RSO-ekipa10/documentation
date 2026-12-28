@@ -102,7 +102,8 @@ payment-provider, web, prehod) baze nimajo.
 ## Omejitve in naslednji koraki
 
 - Kopije so v isti gruči kot podatki; kopije zunaj nje (Blob Storage) še ni.
-- V AKS je preizkušena obnova ene baze poleg žive; obnova celega strežnika in ene organizacije le v Dockerju.
+- V AKS sta preizkušeni obnova ene baze poleg žive in obnova ene organizacije ([10](10-vecnajemnistvo.md#dokazi)); obnova celega
+  strežnika le v Dockerju.
 - Neuspela kopija izklopa ne ustavi, ker disk s podatki ostane; zagon se konča rdeče.
 - Ena replika strežnika: ob ponovnem zagonu poda so storitve nekaj sekund brez baze (sonde pripravljenosti jih
   medtem umaknejo iz prometa).

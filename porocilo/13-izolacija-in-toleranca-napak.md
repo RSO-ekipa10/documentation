@@ -272,6 +272,22 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
   Od 17.03.30 do 17.10.27 je uspelo vseh 118 poslov. Na vseh 2876 vprašanj skripte sta storitvi odgovorili, najpočasneje v 1,0 s,
   prehod pa ni vrnil nobenega `5xx`. Pod je bil izbrisan redno, zato je imel čas, da začeto delo konča.
+- **Ponovni zagon enega od dveh vozlišč**, AKS, 28. 12. 2026. Na njem so tekli po en pod trading, markets, Traefika in oauth2-proxy, edini
+  podi payments, payment-provider, market-data in spletnega vmesnika ter Grafana, baza in posrednik pa na drugem. Trije uporabniki so
+  aplikacijo medtem uporabljali naprej:
+
+  | Dejanje | Neuspelih od 389 | Najdlje brez uspeha |
+  |---|---|---|
+  | člani organizacije, revizijska sled (storitvi na drugem vozlišču) | 0 | 0 s |
+  | seznam trgov, portfelj, nakup (po en pod na vsakem) | 5, 5 in 5 | 5 s, 16 s in 20 s |
+  | stran, cene, polog, dvig (edini pod na tem vozlišču) | 16 do 18 | od 84 do 90 s |
+
+  Prve napake so bile ob 10.39.46, ob 10.41.11 so bili vsi podi spet pripravljeni, brez posega. Od 371 dvigov jih je bilo 370 izplačanih,
+  eden pa povrnjen. Stanja vseh organizacij so enaka ponovnemu predvajanju knjige, veriga revizijske sledi je cela. Takoj zatem je test
+  celotne aplikacije prestal vseh 44 preverjanj.
+
+  Poskus je pokazal tudi slabost: druga replika prvo minuto ne pomaga dovolj. Kubernetes vozlišča v tem času še ni označil kot
+  nedosegljivega, zato je prehod del zahtev še pošiljal mrtvemu podu in po petih sekundah vrnil `504`. Naslednja zahteva je uspela.
 - **Štiri storitve, ena za drugo brez podov**, AKS, 26. 12. 2026. Vsako smo za pol minute ustavili, medtem ko sta skrbnica in
   trgovec vsake tri sekunde naredila osem stvari:
 
@@ -343,10 +359,10 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
 ## Omejitve in naslednji koraki
 
-- Charti markets, trading in market-data prosijo, naj bosta poda na različnih vozliščih (`topologySpreadConstraints`), vendar tega ne
-  zahtevajo, zato se na enem samem vozlišču še vedno zaženeta oba. Pri prehodu te prošnje ni. Izpad vozlišča, na katerem sta obe
-  repliki, bi zato ustavil obe; 27. 12. 2026, pred to spremembo, sta bila poda markets in poda trading na istem.
-- Izpada celega vozlišča v AKS še nismo preizkusili. Če izgine, drugi pod zaklep za objavo prevzame šele po približno
-  minuti; toliko dogodki zamujajo, izgubijo pa se ne.
+- Charti prehoda, markets, trading in market-data prosijo, naj bosta poda na različnih vozliščih (`topologySpreadConstraints`), vendar
+  tega ne zahtevajo, zato se na enem samem vozlišču še vedno zaženeta oba. 28. 12. 2026 so bili v AKS poda trading in poda markets
+  narazen že ob vklopu, vsi štirje podi prehoda pa šele po tem, ko smo prošnjo dodali tudi tam.
+- Preizkušen je ponovni zagon vozlišča brez baze. Izpad vozlišča z bazo ustavi vse, dokler se baza ne zažene drugje. Če vozlišče izgine za
+  vedno, drugi pod zaklep za objavo prevzame šele po približno minuti; toliko dogodki zamujajo, izgubijo pa se ne.
 - tenants, payments, audit in payment-provider tečejo v eni repliki. Hkratne zahteve omejijo samo ti, markets, trading
   in market-data pa še ne.
