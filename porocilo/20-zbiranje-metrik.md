@@ -17,7 +17,7 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 ## Kaj smo naredili
 
 En strežnik Prometheus zbira metrike podov, Grafana jih prikaže na treh nadzornih ploščah: pregled RED (rate,
-errors, duration) vseh storitev, RED ene storitve in dnevniki. Od dvajsetih opozoril jih sedemnajst bere metrike: izpad in napake
+errors, duration) vseh storitev, RED ene storitve in dnevniki. Od enaindvajsetih opozoril jih osemnajst bere metrike: izpad in napake
 storitev, izpad baze in posrednika, polnjenje diskov, zaostanek dogodkov, notranje napake GraphQL, iztek certifikata, nenavadno
 ustvarjanje organizacij in cilj uspešnih zahtev. Tri berejo dnevnike.
 
@@ -92,7 +92,7 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
   uspešnih zahtev. RED ene storitve ima vrstico zasičenosti: zaostanek potrošnikov v JetStream, zaostanek zanke dogodkov
   (p99), bazen povezav (zasedene in čakajoče) in napake GraphQL po kodi.
 
-**Opozorila.** Grafana vsako minuto preveri dvajset pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
+**Opozorila.** Grafana vsako minuto preveri enaindvajset pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
 zato je opozorilo vidno le kot *Firing*.
 
 | Opozorilo | Kdaj se sproži |
@@ -103,6 +103,7 @@ zato je opozorilo vidno le kot *Firing*.
 | storitev ne deluje | noben njen pod 10 minut ne odgovarja ali ga ni |
 | pod ne odgovarja | en pod 10 minut ne odgovarja, drugi iste storitve pa |
 | baza ne deluje | vsebnika PostgreSQL 10 minut ni med meritvami vozlišča |
+| spletna aplikacija ali preverjanje žetonov ne deluje | vsebnika `web` ali `oauth2-proxy` 10 minut ni med meritvami vozlišč |
 | storitev vrača napake | več kot 5 % odgovorov 5xx 2 minuti, pri več kot 0,05 zahteve na sekundo |
 | posrednik ne deluje | izvoznik NATS 2 minuti ne odgovarja ali nima nizov tokov |
 | disk JetStream se polni | tokovi 5 minut zasedajo več kot 80 % omejitve |
@@ -239,8 +240,8 @@ razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
 1. Naslednjega ozkega grla še ne poznamo: prehod omeji zahteve z enega naslova, zato je bila obremenitev z enega računalnika
    premajhna, da bi ga pokazala. Poraba
    pomnilnika ob prvem vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
-2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami. Devet pravil, dodanih
-   28. 12. 2026 po zadnjem zagonu gruče (izpadi, diski, izhodna tabela, certifikat, ponovni zagoni, `needsPerson`), je preizkušenih
+2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami. Deset pravil, dodanih
+   28. 12. 2026 po zadnjem zagonu gruče (izpadi, spletna aplikacija, diski, izhodna tabela, certifikat, ponovni zagoni, `needsPerson`), je preizkušenih
    samo v pull requestu, v AKS pa še ne. Neuspela nočna varnostna kopija opozorila nima.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.
 4. Ustvarjanje organizacij ima opozorili, svoje plošče pa še ne. Plošč nimajo niti lastni števci storitev (pologi, posli,

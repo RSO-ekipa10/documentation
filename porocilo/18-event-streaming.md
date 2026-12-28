@@ -125,5 +125,7 @@ na particijo.
 ## Omejitve in naslednji koraki
 
 - KEDA je vklopljena samo za prikaz: njeni podi rezervirajo petino procesorja enega vozlišča, za naš promet pa en pod zadošča.
+- Storitve se pri posredniku ne prijavijo vsaka zase. NetworkPolicy do njega spusti samo naše pode, vsak od njih pa bi lahko
+  pisal v vse tokove. Naslednji korak je prijava za vsako storitev s pravico samo do njenih subjektov.
 - En strežnik NATS: ob ponovnem zagonu so dogodki nekaj sekund nedostopni (počakajo v izhodnih tabelah). Gruča treh
   strežnikov bi to odpravila, a potrebuje tri vozlišča.

@@ -28,7 +28,7 @@ uporabi nadomestek v pomnilniku. Samo za lokalni zagon so še `LOCAL_TENANT_IDS`
 | `SERVICE_VERSION` | `unknown` | okolje, vgrajena v sliko | različica v sledeh, v prvih štirih tudi v dnevniku in metrikah | tenants, payments, audit, payment-provider, markets, trading, market-data, market-maker |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | brez, sledi se ne pošiljajo | okolje | kam gredo sledi | iste |
 | `DATABASE_URL` | obvezna | skrivnost | povezava do lastne baze | tenants, payments, audit, markets, trading, market-data |
-| `DATABASE_POOL_MAX` | 5; trading v produkciji 4 | okolje | največ povezav do baze na pod | iste |
+| `DATABASE_POOL_MAX` | 5; trading v produkciji, markets in market-data 4 | okolje | največ povezav do baze na pod | iste |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | 5000 | okolje | najdaljši stavek v bazi | tenants, payments, audit |
 | `NATS_URL` | obvezna | okolje | posrednik sporočil | vse razen payment-provider |
 | `STREAM_MAX_AGE_DAYS` | 30 | okolje | kako dolgo tok in izhodna tabela hranita dogodke | tenants, payments, audit, markets, trading |
@@ -91,6 +91,8 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | Nastavitev | Privzeto | Vrsta | Pomen |
 |---|---|---|---|
 | `MARKET_FUNDING_MIN`, `MARKET_FUNDING_MAX` | 100, 100 000 | izvajanje | meji financiranja trga v kreditih |
+| `MARKETS_PER_DAY_MAX` | 50 | izvajanje | novih trgov organizacije v 24 urah |
+| `SHARE_LINKS_PER_DAY_MAX` | 50 | izvajanje | novih povezav za deljenje ene osebe v 24 urah |
 | `MARKET_MIN_LEAD_MS` | 300 000 | izvajanje | najmanj časa do zaprtja novega trga |
 | `AUTO_CLOSE_ENABLED` | `true` | izvajanje | samodejno zapiranje; neveljavna vrednost ga izklopi |
 | `AUTO_CLOSE_INTERVAL_MS` | 15 000 | izvajanje | premor med pregledi |
@@ -109,6 +111,7 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | `INTERNAL_PORT`, `GRPC_PORT` | 8081, 8082 | okolje | vrata notranjega API in bremenitve gRPC |
 | `ORDERS_ENABLED` | `true` | izvajanje | `false` ustavi nakupe in prodaje |
 | `ORDER_AMOUNT_MAX` | 100 000 | izvajanje | največji znesek naročila v kreditih |
+| `USER_TRADES_PER_DAY_MAX`, `TENANT_TRADES_PER_DAY_MAX` | 300, 1000 | izvajanje | poslov uporabnika in organizacije v 24 urah |
 | `MAX_OFFERS_PER_SIDE` | 10 | izvajanje | največ ponudb bota na strani trga |
 | `INTERNAL_AUTH_AUDIENCE`, `INTERNAL_CLIENT_CLAIM` | `AUTH_AUDIENCE`, `azp` | okolje | preverjanje žetonov storitev |
 | `MARKETS_CLIENT_ID`, `PAYMENTS_CLIENT_ID`, `MARKET_MAKER_CLIENT_ID` | ime storitve | okolje | katera storitev sme kateri notranji klic |
