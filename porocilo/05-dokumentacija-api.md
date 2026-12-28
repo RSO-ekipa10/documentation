@@ -29,7 +29,7 @@ Pogodbe se dajo brati v brskalniku, brez namestitve in brez gruče:
 | Storitev | Kaj je v API-ju | Swagger UI | Datoteka |
 |---|---|---|---|
 | tenants | organizacije, člani, vloge, vabila | [odpri](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/RSO-ekipa10/tenants/main/contracts/openapi.yaml) | [openapi.yaml](https://github.com/RSO-ekipa10/tenants/blob/main/contracts/openapi.yaml) |
-| payments | pologi in dvigi | [odpri](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/RSO-ekipa10/payments/main/contracts/openapi.yaml) | [openapi.yaml](https://github.com/RSO-ekipa10/payments/blob/main/contracts/openapi.yaml) |
+| payments | pologi, dvigi in menjalni tečaji | [odpri](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/RSO-ekipa10/payments/main/contracts/openapi.yaml) | [openapi.yaml](https://github.com/RSO-ekipa10/payments/blob/main/contracts/openapi.yaml) |
 | audit | revizijska sled in njeno preverjanje | [odpri](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/RSO-ekipa10/audit/main/contracts/openapi.yaml) | [openapi.yaml](https://github.com/RSO-ekipa10/audit/blob/main/contracts/openapi.yaml) |
 | markets | trgi in deljene povezave | [odpri](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/RSO-ekipa10/markets/main/contracts/openapi.yaml) | [openapi.yaml](https://github.com/RSO-ekipa10/markets/blob/main/contracts/openapi.yaml) |
 | trading | nakup, prodaja, portfelj | [odpri](https://petstore.swagger.io/?url=https://raw.githubusercontent.com/RSO-ekipa10/trading/main/contracts/openapi.yaml) | [openapi.yaml](https://github.com/RSO-ekipa10/trading/blob/main/contracts/openapi.yaml) |

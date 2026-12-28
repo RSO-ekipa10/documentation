@@ -12,7 +12,7 @@ imena tabel.
 |---|---|---|---|
 | tenants | organizacije (`tenants`), članstva in vloge (`memberships`), vabila z zgoščeno vrednostjo kode (`invite_codes`), čakalna vrsta za Keycloak (`identity_sync`) | nobenih | |
 | identity (Keycloak) | uporabniki, gesla, seje, računi Google | organizacije in vloge članov, da pridejo v žeton | tenants prek Admin API |
-| payments | pologi (`deposits`), dvigi (`withdrawals`), prejeti webhooki (`provider_events`) | seznam organizacij | `TenantCreated` |
+| payments | pologi (`deposits`), dvigi (`withdrawals`), prejeti webhooki (`provider_events`) | seznam organizacij, menjalni tečaji (`exchange_rates`) | `TenantCreated`; ExchangeRate-API enkrat na dan |
 | trading | knjiga dogodkov (`ledger_events`), stanja kreditov (`accounts`), delnice (`positions`), ponudbe bota (`bot_orders`) | trgi (`market_state`), organizacije in njihovo stanje | dogodki storitev markets in tenants |
 | markets | trgi (`markets`), odpiranja v teku (`pending_openings`), povezave za deljenje (`share_links`) | organizacije, njihova imena in stanje | dogodki storitve tenants |
 | market-data | nobenih, vse je izpeljano iz dogodkov | povzetki trgov (`market_summaries`), zgodovina cen (`price_points`) | dogodki storitev markets in trading |

@@ -22,7 +22,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
 | Skupina | Primeri | Vir v gruči | Sprememba |
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
-| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
+| skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET`, `EXCHANGE_RATE_API_KEY` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
 | ključi izvajanja | `LOG_LEVEL` (vseh sedem mikrostoritev in payment-provider), `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 | zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
@@ -114,8 +114,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
   zahteve (`MAX_REQUESTS_IN_FLIGHT`) in čas poizvedbe (`DATABASE_STATEMENT_TIMEOUT_MS`) so v vrednostih charta; storitev
   jih ob zagonu preveri in se z vrednostjo zunaj meja ne zažene ([13](13-izolacija-in-toleranca-napak.md)).
 - **Časovne omejitve klicev so nastavitve.** tenants ima `KEYCLOAK_TIMEOUT_MS` in `MARKETS_TIMEOUT_MS`, payments
-  `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS` in `KEYCLOAK_TIMEOUT_MS` (privzeto 3 s, od 100 ms do 60 s) za en poskus
-  klica. `MARKETS_TIMEOUT_MS` velja samo
+  `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS`, `KEYCLOAK_TIMEOUT_MS` in `EXCHANGE_RATE_TIMEOUT_MS` (privzeto 3 s, od 100 ms do 60 s) za
+  en poskus klica. `MARKETS_TIMEOUT_MS` velja samo
   za vprašanje storitvi markets; žeton storitve zanj tenants dobi prej, pod `KEYCLOAK_TIMEOUT_MS`. Vrata metrik `METRICS_PORT`
   (privzeto 9464) ne smejo biti enaka vratom API-ja; chart se z enakimi vrati ne izriše.
 
