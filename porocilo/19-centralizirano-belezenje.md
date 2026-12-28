@@ -12,7 +12,7 @@ Implementirajte centraliziran sistem za beleženje in analizo dnevnikov.
 |---|---|---|
 | Orodje za zbiranje (ELK, Fluentd ali podobno) | ✓ | Fluent Bit → Loki → Grafana, repozitorij [observability](https://github.com/RSO-ekipa10/observability) |
 | Dnevniki vseh storitev na enem mestu | ✓ | Fluent Bit bere dnevnike podov v `prod`, `gateway` in `monitoring`; v AKS so v Lokiju vrstice vseh naših storitev ([dokazi](#dokazi)) |
-| Opozorila glede na vzorce v dnevnikih | ✓ | pravili "WithdrawalFailed in the logs" in "A service logs errors" |
+| Opozorila glede na vzorce v dnevnikih | ✓ | pravila "WithdrawalFailed in the logs", "A service logs errors" in "Something needs a person" |
 
 ## Kaj smo naredili
 
@@ -55,6 +55,7 @@ storitev ne pozna Lokija ali Fluent Bit.
   `WithdrawalFailed`, pravilo pa bere samo njene vrstice. Ujemajoče vrstice so tudi zadnja plošča
   nadzorne plošče *Chance / Logs*. Drugo pravilo za vsako storitev prešteje vrstice ravni error in fatal ter se sproži, ko jih je v
   petih minutah več kot deset. Tako se pokažejo tudi napake dela, ki ne odgovarja na zahteve, na primer opravil v ozadju.
+  Tretje se sproži ob vrstici s poljem `needsPerson`: storitev jo zapiše, ko sama ne more naprej in mora odločiti človek.
   Neuspela objava dogodka se zapiše kot `warn` in se ponovi, zato je to pravilo ne šteje. Opozorilo je vidno v Grafani, po e-pošti pa se ne pošlje, ker strežnika SMTP ni.
 
 ## Analiza
@@ -116,7 +117,7 @@ storitev ne pozna Lokija ali Fluent Bit.
   in najde 19 vrstic: markets, trading, audit, market-maker in market-data.
 
   ![Vrstice ene sledi iz petih storitev v Grafani](slike/sled-v-dnevnikih.png)
-- **Opozorila v AKS**, 28. 12. 2026: Grafana je naložila vseh 11 pravil, med njimi "A service logs errors", in nobeno
+- **Opozorila v AKS**, 28. 12. 2026: Grafana je naložila vseh takratnih 11 pravil, med njimi "A service logs errors", in nobeno
   ni v napaki.
 - **Poraba pomnilnika in diska v AKS**, 28. 12. 2026, pomnilnik ob meritvi in največ v 60 urah:
 

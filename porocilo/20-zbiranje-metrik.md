@@ -17,9 +17,9 @@ Implementirajte sistem za zbiranje metrik delovanja aplikacije.
 ## Kaj smo naredili
 
 En strežnik Prometheus zbira metrike podov, Grafana jih prikaže na treh nadzornih ploščah: pregled RED (rate,
-errors, duration) vseh storitev, RED ene storitve in dnevniki. Od enajstih opozoril jih devet bere metrike: napake storitev,
-izpad in polnjenje posrednika, naraščajoč zaostanek potrošnikov, notranje napake GraphQL, nenavadno ustvarjanje organizacij
-in cilj uspešnih zahtev. Dve bereta dnevnike.
+errors, duration) vseh storitev, RED ene storitve in dnevniki. Od dvajsetih opozoril jih sedemnajst bere metrike: izpad in napake
+storitev, izpad baze in posrednika, polnjenje diskov, zaostanek dogodkov, notranje napake GraphQL, iztek certifikata, nenavadno
+ustvarjanje organizacij in cilj uspešnih zahtev. Tri berejo dnevnike.
 
 Mikrostoritve in payment-provider štejejo in merijo vsako zahtevo, na katero odgovorijo, z istim modulom
 (`src/adapters/metrics/metrics.ts`, prom-client 15), zato so imena in vrata povsod enaka in ena nadzorna plošča bere vse.
@@ -92,18 +92,27 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
   uspešnih zahtev. RED ene storitve ima vrstico zasičenosti: zaostanek potrošnikov v JetStream, zaostanek zanke dogodkov
   (p99), bazen povezav (zasedene in čakajoče) in napake GraphQL po kodi.
 
-**Opozorila.** Grafana vsako minuto preveri enajst pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
+**Opozorila.** Grafana vsako minuto preveri dvajset pravil. Kontaktna točka je e-pošta, strežnik SMTP še ni nastavljen,
 zato je opozorilo vidno le kot *Firing*.
 
 | Opozorilo | Kdaj se sproži |
 |---|---|
 | `WithdrawalFailed` v dnevnikih | vsaj ena vrstica v zadnjih 5 minutah ([19](19-centralizirano-belezenje.md)) |
 | storitev piše napake v dnevnik | več kot 10 vrstic ravni error ali fatal v zadnjih 5 minutah |
+| nekaj čaka na človeka | v zadnjem dnevu vsaj ena vrstica s poljem `needsPerson` |
+| storitev ne deluje | noben njen pod 10 minut ne odgovarja ali ga ni |
+| pod ne odgovarja | en pod 10 minut ne odgovarja, drugi iste storitve pa |
+| baza ne deluje | vsebnika PostgreSQL 10 minut ni med meritvami vozlišča |
 | storitev vrača napake | več kot 5 % odgovorov 5xx 2 minuti, pri več kot 0,05 zahteve na sekundo |
 | posrednik ne deluje | izvoznik NATS 2 minuti ne odgovarja ali nima nizov tokov |
 | disk JetStream se polni | tokovi 5 minut zasedajo več kot 80 % omejitve |
+| disk se polni | zasedenega več kot 80 %, 10 minut |
+| disk varnostnih kopij se polni | zasedenega več kot 80 % ob zadnji meritvi v 26 urah |
+| dogodki čakajo v izhodni tabeli | najstarejši čaka več kot 5 minut, še 5 minut zapored |
 | zaostanek potrošnika raste | več kot 10 čakajočih sporočil in število narašča, 10 minut |
 | notranje napake GraphQL | nova napaka `internal_error` v zadnjih 5 minutah |
+| certifikat bo potekel | velja še manj kot 14 dni |
+| pod se znova in znova zaganja | več kot 2 ponovna zagona v 30 minutah |
 | veliko novih organizacij | več kot 10 v eni uri |
 | veliko zavrnjenih ustvarjanj | več kot 20 v eni uri |
 | proračun napak hitro gori | hitrost porabe nad 14,4 v zadnji uri in zadnjih 5 minutah |
@@ -230,7 +239,9 @@ razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
 1. Naslednjega ozkega grla še ne poznamo: prehod omeji zahteve z enega naslova, zato je bila obremenitev z enega računalnika
    premajhna, da bi ga pokazala. Poraba
    pomnilnika ob prvem vklopu ([8](08-namestitev-v-oblak.md#dokazi)) je bila odčitana ročno.
-2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami.
+2. Opozorili cilja za zahteve v AKS še nista bili preizkušeni s počasnimi ali neuspelimi zahtevami. Devet pravil, dodanih
+   28. 12. 2026 po zadnjem zagonu gruče (izpadi, diski, izhodna tabela, certifikat, ponovni zagoni, `needsPerson`), je preizkušenih
+   samo v pull requestu, v AKS pa še ne. Neuspela nočna varnostna kopija opozorila nima.
 3. audit šteje samo zahteve API-ja, ne dogodkov, ki jih zapiše; trading ne šteje klicev gRPC.
 4. Ustvarjanje organizacij ima opozorili, svoje plošče pa še ne. Plošč nimajo niti lastni števci storitev (pologi, posli,
    samodejno zapiranje, projekcije, postavljanje ponudb).
