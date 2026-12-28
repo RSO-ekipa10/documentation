@@ -223,6 +223,7 @@ razreda pri 1 s, zato ga prehod doda (`metrics.prometheus.buckets`,
   pri trading in market-data, odgovorov 5xx ni, obremenitev je prikazana tudi po najemnikih.
 
   ![Zahteve, napake in trajanje po storitvah med obremenitvenim testom](slike/obremenitev-v-grafani.png)
+- AKS, 28. 12. 2026: podatke ima tudi spodnja vrstica plošče `RED overview`, za prehod Traefik in Keycloak.
 
 ## Omejitve in naslednji koraki
 

@@ -114,11 +114,11 @@ na particijo.
   namestitvi smo pognali v Dockerju.
 - V AKS posrednik teče od 25. 12. 2026 in je ob
   [prvi namestitvi](https://github.com/RSO-ekipa10/deployments/actions/runs/51820647735) prestal preizkus z začasnim tokom.
+- **Zaostanek med obremenitvenim testom**, AKS, 27. 12. 2026 ([20](20-zbiranje-metrik.md#dokazi)): med 16.40 in 17.00 smo
+  zaostanek vseh 15 potrošnikov v Prometheusu pogledali 41-krat in vsakič je bil 0.
 
 ## Omejitve in naslednji koraki
 
-- Prometheus v AKS od 26. 12. 2026 zajema tudi NATS ([20](20-zbiranje-metrik.md#dokazi)), vrednosti zaostanka pod
-  obremenitvijo pa v njem še nismo pregledali.
 - KEDA je vklopljena samo za prikaz: njeni podi rezervirajo petino procesorja enega vozlišča, za naš promet pa en pod zadošča.
 - En strežnik NATS: ob ponovnem zagonu so dogodki nekaj sekund nedostopni (počakajo v izhodnih tabelah). Gruča treh
   strežnikov bi to odpravila, a potrebuje tri vozlišča.
