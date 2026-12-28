@@ -116,6 +116,19 @@ storitev ne pozna Lokija ali Fluent Bit.
   in najde 19 vrstic: markets, trading, audit, market-maker in market-data.
 
   ![Vrstice ene sledi iz petih storitev v Grafani](slike/sled-v-dnevnikih.png)
+- **Opozorila v AKS**, 28. 12. 2026: Grafana je naložila vseh 11 pravil, med njimi "A service logs errors", in nobeno
+  ni v napaki.
+- **Poraba pomnilnika in diska v AKS**, 28. 12. 2026, pomnilnik ob meritvi in največ v 60 urah:
+
+  | Komponenta | Zdaj | Največ |
+  |---|---|---|
+  | Grafana | 331 MiB | 381 MiB |
+  | Prometheus | 107 MiB | 159 MiB |
+  | Loki | 71 MiB | 205 MiB |
+  | Tempo | 68 MiB | 245 MiB |
+  | Fluent Bit | 7 MiB | 10 MiB |
+
+  Po treh dneh so na diskih, velikih po 1.945 MiB, Prometheus zasedel 26 MiB, Loki 22 MiB in Tempo 76 MiB.
 
 ## Omejitve in naslednji koraki
 
@@ -126,5 +139,4 @@ storitev ne pozna Lokija ali Fluent Bit.
   ([observability #14](https://github.com/RSO-ekipa10/observability/pull/14)) bere samo vrstice storitve payments.
   Grafana pravila prebere le ob zagonu, zato zdaj sprememba pravil zamenja njen pod ([20](20-zbiranje-metrik.md)).
 - Prehod sledi zna pošiljati, a so izklopljene, ker Traefik prevzame id sledi, ki ga pošlje odjemalec.
-- Poraba pomnilnika in diska pri Tempu je ocena; v gruči je še nismo izmerili.
 - Grafana nima nastavljenega strežnika SMTP: opozorilo je vidno kot *Firing*, e-pošta se še ne pošlje.

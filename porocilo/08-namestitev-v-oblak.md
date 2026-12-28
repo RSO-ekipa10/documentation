@@ -226,6 +226,8 @@ njih prestal vseh 44 preverjanj:
 | raven dnevnika med delovanjem | spremenjena in vrnjena brez ponovnega zagona | [14](14-upravljanje-s-konfiguracijo.md#dokazi) |
 | nova različica prehoda | 10.776 zahtev v 15 minutah, nobena neuspešna | [23](23-api-gateway.md#dokazi) |
 
+Ta dan je v gruči vsak od dveh podov storitve markets tekel na svojem vozlišču, enako vsak od podov storitve trading.
+
 ## Ko kaj ne deluje
 
 Iz napak, ki smo jih v gruči ali pred njo res imeli:

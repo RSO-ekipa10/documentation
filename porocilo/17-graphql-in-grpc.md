@@ -100,6 +100,8 @@ vmesnik prek GraphQL bere pregled trgov, drugod pa REST.
 
 - AKS, 26. 12. 2026: dvig je bil del prehoda celotne aplikacije v brskalniku ([8](08-namestitev-v-oblak.md#dokazi)). Chart
   storitve payments za bremenitev privzeto uporablja gRPC.
+- **Bremenitve na obeh podih**, AKS, 28. 12. 2026: od 20 dvigov prek gRPC je vsak od dveh podov storitve trading dobil
+  10 bremenitev. Porazdelitev `round_robin` v gruči torej deluje.
 - market-data v AKS, 26. 12. 2026: cena in zgodovina sta bili prek REST in GraphQL enaki
   ([8](08-namestitev-v-oblak.md#dokazi)).
 - Pregled trgov v AKS, 26. 12. 2026: stran `/market-data` je v brskalniku poslala dve poizvedbi GraphQL, obe z odgovorom
@@ -113,5 +115,4 @@ vmesnik prek GraphQL bere pregled trgov, drugod pa REST.
 
 ## Omejitve in naslednji koraki
 
-- Porazdelitve bremenitev med več podi v AKS še nismo preizkusili.
 - Na novo dodan pod dobi prvo bremenitev šele, ko se konča ena od obstoječih povezav (izmerjeno 4 min 22 s).

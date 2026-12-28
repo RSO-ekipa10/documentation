@@ -145,6 +145,9 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
   knjigo enkrat.
 - `npm run replay` na bazi lokalnega prikaza, 27. 12. 2026: trading najde in popravi na roko spremenjeno stanje,
   market-data zgradi bralni model znova ([prikaz](#prikaz-ponovnega-predvajanja)).
+- Ponovno predvajanje na pravih podatkih v AKS, 28. 12. 2026: trading je s stanji primerjal okoli 1.260 dogodkov in našel
+  0 razlik. Po ponovnem zagonu enega od vozlišč jih je bilo spet 0. V market-data ukaz s stikalom `--status` pokaže, da
+  se povsod bere različica 1.
 - trading: prodaja (`tests/domain/sale.test.ts`, `tests/usecases/sell-shares.test.ts`,
   `tests/usecases/sales-property.test.ts`).
 - trading: `tests/domain/refund-settlement.test.ts` (vračila, sorazmerno zmanjšanje in zavrnitev trga, ki se ne
