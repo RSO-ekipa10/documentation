@@ -31,6 +31,11 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
   `chance.payments.DepositSucceeded.<id>`. Bralec si izbere natanko dogodke, ki jih potrebuje, s filtrom.
 - **Hramba.** Tok hrani dogodke 30 dni (po omejitvah, ne do potrditve), zato storitev, ki pride kasneje ali se
   obnavlja, prebere tudi starejše dogodke. Strežnik ima 2 GiB diska, ki drži približno milijon dogodkov.
+- **Poln tok ustavi samo svojo storitev.** Tok `MARKETS` sme zasesti največ 192 MiB, `TRADING` 384 MiB. Poln tok novih dogodkov ne
+  sprejme in starih ne briše: dogodki te storitve počakajo v izhodni tabeli, za druge tokove pa prostora ne zmanjka.
+- **Tok ali potrošnik, ki izgine.** Če se posrednik vrne brez podatkov, storitve markets, trading, market-data in market-maker
+  brez ponovnega zagona spet naredijo svoje tokove in potrošnike. Nov potrošnik bere od začetka toka (market-maker samo nove
+  dogodke), že obdelane pa zavrže vhodna tabela.
 - **Objava: izhodna tabela.** Primer uporabe zapiše dogodek v tabelo `outbox` v isti transakciji kot spremembo.
   Prenosnik v storitvi tabelo objavlja po vrsti. Sprememba zato nikoli ne ostane brez dogodka in dogodek nikoli ne gre
   za spremembo, ki je bila preklicana. Pri več replikah objavlja le ena naenkrat (zaklep v PostgreSQL), da vrstni red
