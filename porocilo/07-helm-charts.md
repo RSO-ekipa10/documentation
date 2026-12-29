@@ -56,11 +56,11 @@ Azure.
 **Zgradba chartov.**
 
 - **Vrednosti po okoljih.** `values.yaml` ima privzete vrednosti, `values-dev.yaml` in `values-prod.yaml` le razlike:
-  v razvoju na primer brez NetworkPolicy in z manj pomnilnika, v produkciji z NetworkPolicy in stopnjo beleženja `info`.
+  v razvoju na primer brez NetworkPolicy in z manjšimi diski, v produkciji z NetworkPolicy in stopnjo beleženja `info`.
   Vsaka vrednost ima v komentarju razlog. Javni naslov v `values-prod.yaml` manjka namenoma: doda ga cevovod ob izdaji
   ([14](14-upravljanje-s-konfiguracijo.md)).
-- **Shema vrednosti.** `values.schema.json` zavrne neznane ključe in napačne vrednosti (na primer sliko brez
-  povzetka ali geslo namesto imena ključa), preden Helm sploh kaj izriše. Pri database skripta `schema-refusals.sh`
+- **Shema vrednosti.** `values.schema.json` zavrne neznane ključe in napačne vrednosti (na primer povzetek slike,
+  ki to ni, ali geslo namesto imena ključa), preden Helm sploh kaj izriše. Pri database skripta `schema-refusals.sh`
   preveri, da shema napačne vrednosti res zavrne.
 - **Slika po povzetku.** Deployment uporabi `repository@digest`, ko je povzetek nastavljen; cevovod ga zapiše v
   različico za sliko, ki jo je pravkar zgradil.
@@ -74,8 +74,8 @@ Azure.
 - **Samodejno skaliranje.** Chart market-data v produkciji doda HorizontalPodAutoscaler z enim do dvema podoma. Cilj je
   120 % rezerviranega procesorja, torej 30 tisočink jedra na pod: drugi pod se zažene, ko prvi porabi več kot približno
   33 tisočink, in se ustavi, ko je pet minut dovolj eden. Deployment takrat nima števila replik, da ga Argo CD ne vrača
-  nazaj. Več kot dveh podov ne dopuščajo povezave do baze. audit se skalira po zaostanku dogodkov
-  ([18](18-event-streaming.md)).
+  nazaj. Več kot dveh podov ne dopuščajo povezave do baze. audit se zna skalirati po zaostanku
+  dogodkov, a je to vklopljeno samo za prikaz ([18](18-event-streaming.md)).
 - **Podatki preživijo napako v Gitu.** Pri `database`, `broker` in `observability` Argo CD objektov nikoli ne izbriše,
   tudi če kdo odstrani njihovo datoteko z različico. V lokalnem preizkusu sta po odstranitvi aplikacije `database`
   strežnik in njegov disk ostala.
