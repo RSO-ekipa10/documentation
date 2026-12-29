@@ -27,14 +27,19 @@ zagonom, testi in namestitvijo. Spremembe pridejo v `main` prek pull requestov.
   repozitoriju [`deployments`](https://github.com/RSO-ekipa10/deployments).
 - **Veje.** `main` je vedno pripravljen za namestitev. Delo poteka v kratkoživih vejah, imenovanih po vsebini
   (`feat/self-service-organizations`, `fix/hardening`), ki se v `main` vrnejo s pull requestom in združitvenim
-  commitom. Pull request pred združitvijo požene preverjanje `pipeline / test` ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)).
+  commitom. Pull request pred združitvijo požene preverjanje `pipeline / test`, v osmih repozitorijih pa še njihova lastna:
+  integracijske teste (markets, trading, market-data, market-maker), pogodbo gRPC (trading), pravila charta (broker, database,
+  gateway, observability) in poti prehoda v pravem Traefiku (gateway) ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)).
 - **Pravila veje `main`.** V štirinajstih repozitorijih storitev in platforme ter v `deployments` GitHub združitev
-  dovoli samo s pull requestom in zelenim preverjanjem, force push in brisanje veje pa zavrne. Pravila so zapisana v
-  Terraformu in veljajo od 23. 12. 2026 ([22. Terraform](22-terraform.md)). Izjema je ena: v `deployments` izdane
+  dovoli samo s pull requestom, na katerem so zelena vsa preverjanja tega repozitorija, force push in brisanje veje pa
+  zavrne. Pravila so zapisana v Terraformu in veljajo od 23. 12. 2026 ([22. Terraform](22-terraform.md)), od 28. 12.
+  2026 pa tudi v `.github`, `audit-export` in `infrastructure`. V `.github` poleg tega nihče ne more premakniti ali
+  izbrisati oznake izdaje skupnega cevovoda, na katero se sklicujejo storitve. Izjema je ena: v `deployments` izdane
   različice zapisuje aplikacija GitHub cevovoda neposredno.
 - **Skupne datoteke** so v repozitoriju [`.github`](https://github.com/RSO-ekipa10/.github): profil organizacije,
   predloga za pull request, začetni workflow za novo storitev in skupni cevovod, ki ga kličejo vse storitve.
-- **Lastništvo.** Datoteka `CODEOWNERS` v vsakem repozitoriju določa, kdo pregleda spremembe cevovoda in charta.
+- **Lastništvo.** Datoteka `CODEOWNERS` v repozitorijih storitev in platforme določa, koga GitHub prosi za pregled sprememb
+  cevovoda in charta.
 
 ## Analiza
 
@@ -58,5 +63,5 @@ zagonom, testi in namestitvijo. Spremembe pridejo v `main` prek pull requestov.
 
 ## Omejitve in naslednji koraki
 
-- Repozitoriji infrastructure, `.github`, audit-export in documentation pravil za vejo `main` še nimajo; tam jih
-  spoštujemo po dogovoru.
+- V repozitoriju documentation pravilo za vejo `main` prepove samo force push in brisanje. Pull requesta in preverjanja ne
+  zahteva, ker v njem ni ničesar, kar bi cevovod preveril; pull request odpremo po dogovoru.
