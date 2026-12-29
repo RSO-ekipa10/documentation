@@ -34,7 +34,9 @@ sonde svojih uradnih slik.
 - **Zagon.** Vrstni red ni povsod enak. markets in trading najprej odpreta vrata in med migracijami sondi zagona vračata
   503. tenants, payments, audit in market-data najprej izvedejo migracije in šele nato odprejo vrata, zato sonda do takrat ne
   dobi odgovora. Za Kubernetes je oboje isto: zagon še traja. Sonda zagona ima dovolj časa, da počasna migracija ne sproži ponovnega zagona: večina storitev 60 s,
-  markets 150 s, trading 11 minut, ker najprej do dvajsetkrat poskusi doseči bazo, Keycloak 5 minut.
+  markets 150 s, trading 11 minut in market-data 9, ker najprej do dvajsetkrat poskusita doseči bazo, Keycloak 5 minut.
+- **Val prijav.** Keycloak pripravljenost preverja v isti vrsti kot prijave, ker pri tem vpraša bazo. Sonda zato čaka do deset sekund: z eno
+  sekundo bi val prijav edini pod umaknil iz prometa, čeprav je bil samo počasen.
 - **Zagon brez baze.** Storitev nanjo čaka omejen čas: tenants, payments in audit poskusijo desetkrat, markets, trading in
   market-data dvajsetkrat, v razmiku 3 s. Nato
   se proces konča in Kubernetes ga zažene znova.
@@ -49,8 +51,8 @@ sonde svojih uradnih slik.
   pripravljeni šele, ko se konča prvi poskus vsakega bralca. payments in audit na prvi poskus ne čakata, ob zavrnitvi pa
   nista več pripravljena. Nedosegljiv posrednik ali tok, ki ga še ni, pripravljenosti ne ustavi. Zavrnitev bralca, ki je že
   bral, gre samo v dnevnik.
-- **Časovne omejitve.** Sonda pripravljenosti v trading, market-data in market-maker čaka 4 s, sonde PostgreSQL 5 s, druge
-  sonde storitev privzeto sekundo. Preverjanje baze lastne omejitve nima, veljata zanj omejitvi bazena povezav: 3 s za povezavo
+- **Časovne omejitve.** Sonda pripravljenosti v tenants, payments, audit, markets, trading, market-data in market-maker čaka 4 s, v
+  Keycloaku 10 s, sonde PostgreSQL 5 s, druge sonde storitev privzeto sekundo. Preverjanje baze lastne omejitve nima, veljata zanj omejitvi bazena povezav: 3 s za povezavo
   in 5 s za poizvedbo. Kubernetes zato počasno bazo šteje za neuspelo sondo, še preden storitev sama odneha.
 
 ## Analiza
