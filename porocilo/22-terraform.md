@@ -10,17 +10,17 @@ Uporabite Terraform za avtomatizacijo namestitve infrastrukture v oblak.
 
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
-| Konfiguracijske datoteke za potrebne vire | ✓ | `envs/prod` v repozitoriju [infrastructure](https://github.com/RSO-ekipa10/infrastructure): skupina virov in gruča AKS (`cluster.tf`), identiteta in vlogi (`azure.tf`), aplikacija funkcij za izvoz (`functions.tf`), nastavitve GitHub (`github.tf`) |
+| Konfiguracijske datoteke za potrebne vire | ✓ | `envs/prod` v repozitoriju [infrastructure](https://github.com/RSO-ekipa10/infrastructure): skupina virov in gruča AKS (`cluster.tf`), identiteta in vlogi (`azure.tf`), aplikacija funkcij za izvoz (`functions.tf`), mesečni proračun (`budget.tf`), nastavitve GitHub (`github.tf`) |
 | Moduli za ponovno uporabo | ✓ | `modules/github-oidc`, uporabljen v `envs/prod` in `envs/test` |
-| `terraform plan` in `apply` za spremembe | ✓ | prvi `apply` za RSO-ekipa10 izveden 23. 12. 2026, prevzem gruče in aplikacija funkcij 26. 12. 2026, vsi po pregledanem načrtu |
+| `terraform plan` in `apply` za spremembe | ✓ | prvi `apply` za RSO-ekipa10 izveden 23. 12. 2026, prevzem gruče in aplikacija funkcij 26. 12. 2026, proračun in obvezna preverjanja 29. 12. 2026, vsi po pregledanem načrtu |
 
 ## Kaj smo naredili
 
 Ena korenska konfiguracija (`envs/prod`) upravlja dvoje:
 
 1. **Azure:** skupino virov in gručo AKS ter identiteto, s katero se repozitorij `deployments` prijavi, da gručo vklopi,
-   izklopi in v njej nastavi skrivnosti ([8. Namestitev v oblak](08-namestitev-v-oblak.md)), in njeni vlogi na gruči.
-2. **GitHub:** spremenljivke in skrivnosti organizacije za to prijavo, dostop ekipe `devs` do 18 repozitorijev ter za
+   izklopi in v njej nastavi skrivnosti ([8. Namestitev v oblak](08-namestitev-v-oblak.md)), in njene tri vloge.
+2. **GitHub:** spremenljivke in skrivnosti organizacije za to prijavo, dostop ekipe `devs` do 19 repozitorijev ter za
    štirinajst repozitorijev storitev in platforme in za `deployments` nastavitve, pravila veje `main`, iskanje
    skrivnosti v kodi (secret scanning) in varnostne posodobitve odvisnosti.
 
@@ -39,11 +39,16 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
   poverilnico (federated credential). Ta zaupa samo kratkotrajnim žetonom GitHub za okolje `production` tega
   repozitorija; okolje dovoli samo vejo `main`. Poverilnica pozna repozitorij po številki, zato se preimenovan ali na
   novo ustvarjen repozitorij z istim imenom ne more prijaviti.
-- **Ena prijava, dve vlogi.** V Azure se prijavi samo `deployments`. Vgrajena vloga mu da dostop do gruče, lastna
-  vloga pa natanko dve dejanji: zagon in ustavitev. Naslednja večja vgrajena vloga bi smela gručo tudi izbrisati.
+- **Ena prijava, tri vloge.** V Azure se prijavi samo `deployments`. Vgrajena vloga mu da dostop do gruče, lastna
+  vloga pa na njej natanko dve dejanji: zagon in ustavitev. Naslednja večja vgrajena vloga bi smela gručo tudi izbrisati. Tretja
+  velja samo za aplikacijo s funkcijo ([16](16-serverless-funkcija.md)), da jo sme namestiti.
 - **Pravila vej.** Združitev v `main` zahteva pull request in zelen `pipeline / test` (v `deployments` `check`),
   prepovedana sta force push in brisanje veje. Edina izjema je aplikacija GitHub, ki v `deployments` zapiše izdano
-  različico ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)).
+  različico ([6. Cevovod CI/CD](06-cevovod-ci-cd.md)). Enako velja za `.github`, `audit-export` in `infrastructure`, vsak s
+  preverjanjem svojega workflowa; oznak izdaj skupnega cevovoda (`v*`) ni mogoče premakniti ali izbrisati.
+- **Tudi lastna preverjanja repozitorija so obvezna** (od 29. 12. 2026). Osem repozitorijev ima ob skupnem cevovodu še svoja, na
+  primer integracijske teste ali pravila charta. Prej je bilo mogoče združiti tudi, ko je tako preverjanje padlo. Imena so v kodi na
+  enem mestu (`further_checks`); kdor preverjanje preimenuje samo v workflowu, s tem ustavi vse združitve.
 - **Omejitve imenskega prostora `prod`** (ResourceQuota in LimitRange) so v mapi `cluster/` istega repozitorija,
   uveljavi pa jih Argo CD ([10. Večnajemništvo](10-vecnajemnistvo.md)).
 - **Stanje** je v Azure Storage z zaklepom, različicami in mehkim brisanjem; skupino virov stanja ščiti zaklep
@@ -55,6 +60,9 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
 - **Skaliranje gruče** je v kodi: samodejno med enim in dvema vozliščema (drugo samo, dokler kateri pod čaka na prostor;
   stane približno 0,14 USD na uro). Število vozlišč je izvzeto iz sprememb (`ignore_changes`), ker ga določa samodejno
   skaliranje, dodatek KEDA pa zato, ker ga vklopimo samo za prikaz skaliranja po zaostanku dogodkov. README ima zanj postopek.
+- **Mesečni proračun** v višini 40, v valuti računa, velja za celo naročnino. Lastnikoma pošlje e-pošto, ko poraba doseže polovico,
+  ko doseže celoto in ko Azure napove, da jo bo mesec presegel. Proračun samo na `rso-rg` bi večino stroška spregledal, ker so
+  vozlišča v skupini virov, ki jo naredi AKS sam.
 - **Varovala.** Gruča, njena skupina virov in repozitoriji imajo `prevent_destroy`, repozitoriji še `archive_on_destroy`;
   Terraform repozitorijev nikoli ne ustvari ali izbriše. Ob vrednostih gruče, ki bi ob spremembi zahtevale novo gručo, to
   piše v kodi. Načrt se ustavi, če je izbrana napačna naročnina Azure.
@@ -92,6 +100,7 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
   načrt pokazal enaka števila ([infrastructure #8](https://github.com/RSO-ekipa10/infrastructure/pull/8)).
 - **Aplikacija funkcij**, 26. 12. 2026: `Apply complete! Resources: 11 added, 0 changed, 0 destroyed.` Dvajset minut pozneje je
   `deployments` vanjo [namestil kodo](https://github.com/RSO-ekipa10/deployments/actions/runs/51989786536) in izvoz je deloval.
+- **Pravila za zadnje tri repozitorije**, 28. 12. 2026: `Apply complete! Resources: 4 added, 0 changed, 0 destroyed.`
 - **Primer načrta in izvedbe**, 26. 12. 2026: okolje `stop-later`, po katerem se gruča štiri ure po vklopu sama izklopi
   ([8](08-namestitev-v-oblak.md)). Izpis je skrajšan, izpuščeno je označeno s tremi pikami.
 
@@ -129,6 +138,6 @@ Druga korenska konfiguracija (`envs/test`) z istim modulom nastavi testno organi
 
 ## Omejitve in naslednji koraki
 
-1. Opozorilo proračuna na skupini virov, identiteta samo za branje in `plan` ob vsakem pull requestu; zdaj načrt
-   naredi član ekipe lokalno.
-2. Repozitoriji infrastructure, `.github`, audit-export in documentation pravil veje še nimajo.
+1. Identiteta samo za branje in `plan` ob vsakem pull requestu; zdaj načrt naredi član ekipe lokalno.
+2. V repozitoriju documentation pravilo veje prepove samo force push in brisanje, ker nima preverjanj, ki bi jih lahko
+   zahtevalo.
