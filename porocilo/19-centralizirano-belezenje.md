@@ -29,7 +29,9 @@ storitev ne pozna Lokija ali Fluent Bit.
 - **Kaj se iz dnevnika prehoda izloči.** Koda vabila ali id plačilne strani delujeta za vsakogar, ki ju prebere. Fluent
   Bit zato pot shrani kot `/v1/invites/:hidden/accept` ali `/checkout/:hidden` in skrije tudi vsak drug del poti s 16
   ali več znaki, ki ni UUID in ni ime datoteke. Naslove obiskovalcev izbriše, tudi iz sporočil Traefikovega
-  dnevnika; odrezano vrstico Traefika shrani kot `:hidden`.
+  dnevnika; odrezano vrstico Traefika shrani kot `:hidden`. Tudi nginx spletne aplikacije naslova ne zapiše. Ostane v enem
+  dnevniku, Keycloakovem: ob neuspeli prijavi zapiše naslov in vpisano ime, ker se ugibanje gesel drugače ne vidi. Loki ga po
+  treh dneh izbriše.
 - **Sledenje zahtevi.** `correlationId` potuje z zahtevo in z dogodki, zato ena poizvedba pokaže vse vrstice ene
   operacije po vseh storitvah. Storitev vzame id iz glave `X-Correlation-Id` ali naredi novega in ga vrne v odgovoru.
 - **Saga ohrani id zahteve.** Polog in dvig si v bazi zapomnita id korelacije zahteve, ki ju je začela. Bremenitev v
@@ -55,8 +57,9 @@ storitev ne pozna Lokija ali Fluent Bit.
   `WithdrawalFailed`, pravilo pa bere samo njene vrstice. Ujemajoče vrstice so tudi zadnja plošča
   nadzorne plošče *Chance / Logs*. Drugo pravilo za vsako storitev prešteje vrstice ravni error in fatal ter se sproži, ko jih je v
   petih minutah več kot deset. Tako se pokažejo tudi napake dela, ki ne odgovarja na zahteve, na primer opravil v ozadju.
-  Tretje se sproži ob vrstici s poljem `needsPerson`: storitev jo zapiše, ko sama ne more naprej in mora odločiti človek.
-  Neuspela objava dogodka se zapiše kot `warn` in se ponovi, zato je to pravilo ne šteje. Opozorilo je vidno v Grafani, po e-pošti pa se ne pošlje, ker strežnika SMTP ni.
+  Neuspela objava dogodka se zapiše kot `warn` in se ponovi, zato je to pravilo ne šteje. Tretje se sproži ob vrstici s poljem
+  `needsPerson`: storitev jo zapiše, ko sama ne more naprej in mora odločiti človek. Opozorilo je vidno v Grafani, po e-pošti pa
+  se ne pošlje, ker strežnika SMTP ni.
 
 ## Analiza
 
