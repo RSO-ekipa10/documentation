@@ -45,9 +45,9 @@ Ponovni poskusi čakajo vse dlje (eksponentno) z naključnim odmikom (jitter), d
 
 | Zaščita | Privzeto | Ko se sproži |
 |---|---|---|
-| pregrada (bulkhead) | 10 hkratnih klicev na odvisnost, brez vrste | naslednji klic je takoj zavrnjen; ne ponovi se in ne šteje za odklopnik |
+| pregrada (bulkhead) | v tenants 10, v payments 20 hkratnih klicev na odvisnost, brez vrste; v payments ena organizacija največ polovico | naslednji klic je takoj zavrnjen; ne ponovi se in ne šteje za odklopnik |
 | ponovni poskusi s proračunom | največ 3, premor od 250 ms do 2 s z naključnim odmikom, nikoli prej kot `Retry-After`; po 6 s se ne začne nov | samo ob napaki omrežja, časovni omejitvi, `429` in `5xx` |
-| odklopnik | odpre se, ko spodleti več kot polovica zadnjih 20 poskusov (od petega naprej); po 10 s odločita dva poskusna klica | klic takoj konča kot nedosegljiva odvisnost |
+| odklopnik | odpre se, ko spodleti več kot polovica zadnjih 20 poskusov (od petega naprej); po 10 s odločita dva poskusna klica. Odgovor `tenant_not_ready` govori samo o eni organizaciji, zato ne šteje | klic takoj konča kot nedosegljiva odvisnost |
 | časovna omejitev poskusa | 3 s | poskus šteje kot neuspešen |
 
 Pregrada je zunaj odklopnika: knjižnica zavrnitev znotraj njega v polodprtem stanju šteje kot uspeh in bi ga zaprla.
@@ -73,8 +73,8 @@ ponovi z istim `Idempotency-Key` in dobi shranjeni izid.
 
 **Baza in delo v ozadju.** Migracije in ponovno branje dogodkov smejo trajati dlje kot zahteva, vsako s svojo
 omejitvijo. Dogodek, ki v trading ali market-data spodleti samo zato, ker baze ni ali je zasedena, se nikoli ne parkira,
-ampak čaka na naslednjo dostavo. Če migracija ene organizacije spodleti, to ne ustavi drugih: markets, trading in
-market-data vse sheme pregledajo znova 30 sekund, 2 minuti in 10 minut po zagonu.
+ampak čaka na naslednjo dostavo. Če migracija ene organizacije spodleti, to ne ustavi drugih: vseh pet storitev s
+shemami organizacij jih pregleda znova 30 sekund, 2 minuti in 10 minut po zagonu.
 
 **Zadnja znana vrednost.** Podpisne ključe ponudnika identitet storitev osvežuje v ozadju in jih ob izpadu uporablja še
 največ eno uro. Žeton z znanim ključem zato ne čaka in ni zavrnjen, dokler velja.
@@ -92,20 +92,27 @@ prehoda pa ostane za storitev, ki obvisi ([23](23-api-gateway.md)).
   zažene tudi brez posrednika; dogodki počakajo v tabeli.
 - *Vhodna tabela (inbox):* bralec zapiše id dogodka v isti transakciji kot učinek in ga potrdi šele po potrditvi
   transakcije. Ponovljena dostava ne spremeni ničesar.
+- *Izgubljen tok:* posrednik, ki ostane brez diska, nima več tokov. tenants in payments po vsaki neuspeli objavi preverita, ali
+  njun tok še obstaja, in ga po potrebi naredita znova. Dogodki, ki so čakali v izhodni tabeli, nato odidejo brez ponovnega
+  zagona; tisti, ki so bili že objavljeni, v posredniku manjkajo.
 - *Parkirani dogodki:* dogodek, ki dvajsetkrat zapored spodleti zaradi svoje vsebine, trading shrani v `parked_events` z
   razlogom in nadaljuje z ostalimi; `npm run parked -- --retry` ga kasneje ponovi. Enako dela market-data; sporočilo, ki
   ga nobena dostava ne bi mogla shraniti, parkira takoj.
 
 **Sage s kompenzacijo.**
 - *Dvig:* bremenitev v trading → izplačilo pri ponudniku. Če izplačilo spodleti, payments objavi `WithdrawalFailed`,
-  trading kredite vrne in objavi `WithdrawalRefunded`, dvig postane `refunded`.
+  trading kredite vrne in objavi `WithdrawalRefunded`, dvig postane `refunded`. Napako, ki je payments ne more popraviti sam
+  (na primer izplačilo, ki je morda šlo dvakrat, bremenitev, ki ne dobi izida, polog, ki ga eno uro ne more preveriti, ali
+  dvig, ki mu trading kreditov ni vrnil), označi v dnevniku z `needsPerson: true`.
 - *Odprtje trga:* `draft` → `opening` → financiranje → `open`. Zavrnjeno financiranje vrne trg v `draft`. Pri
   neznanem izidu (časovna omejitev) trg ostane `opening` in delavec klic ponavlja z istim ključem, dokler ne dobi
   dokončnega odgovora.
 
 **Pregrade (bulkheads).** Vsaka storitev ima svojo bazo z omejenim številom povezav in svoj bazen povezav (5 na pod, v
-trading 4), NetworkPolicy dovoli le potrebne povezave (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)), vsak
+markets, trading in market-data 4), NetworkPolicy dovoli le potrebne povezave (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)), vsak
 zabojnik ima omejitev pomnilnika. Kjer si organizacije delijo omejen vir, ga ena ne more zasesti sama:
+- Klicev iz payments k ponudniku in v trading sme ena organizacija imeti hkrati največ polovico. Neplačanih pologov sme imeti
+  200, vseh pologov in vseh dvigov pa začeti po 500 na dan ([9](09-zunanji-api.md)).
 - audit preveri največ dve verigi hkrati na proces in največ eno na organizacijo; preverjanje čez katero od mej dobi
   `503 verify_busy` z `Retry-After` ([12](12-event-sourcing-in-cqrs.md)).
 - Odklopnik izvoza je skupen izvozom vseh organizacij, zato ga odpre samo izpad storitve audit. Odgovor o eni
@@ -120,11 +127,21 @@ nobeden ni zaprt dvakrat, po sesutju pa je trg zaprt z dogodkom ali še odprt. T
 naslednjem prehodu in ne ustavi drugih. Ključ `AUTO_CLOSE_ENABLED` zapiranje ustavi med delovanjem
 ([14](14-upravljanje-s-konfiguracijo.md)).
 
+**Izgubljena shema.** Če organizaciji v bazi manjka shema, ji payments, audit, markets, trading in market-data ob zagonu ne
+naredijo nove, prazne: ta bi izgubo skrila. Dnevnik pokliče človeka, ki shemo obnovi iz varnostne kopije, druge
+organizacije pa delajo naprej.
+
+**Stanje v Keycloaku.** tenants vsako spremembo članstva prenese v Keycloak prek svoje čakalne vrste. Enkrat na dan primerja še
+vse organizacije s člani in vse člane, tudi če se ni nič spremenilo. Kar bi kdo v Keycloaku spremenil ročno ali bi vrnila obnova
+njegove baze, se tako popravi samo. Organizacija brez članov je odšla in je pregled ne naredi znova. Pregled
+počaka za vsemi pravimi spremembami in je razporejen čez šest ur. Organizacija, ki je v Keycloaku ni mogoče spremeniti (kdo jo je
+na primer preimenoval), ne ustavi sprememb v drugih organizacijah istega člana, za njo pa dnevnik pokliče človeka.
+
 **Dve repliki.** V produkciji tečejo Traefik, oauth2-proxy, markets in trading vsak v dveh replikah s
 PodDisruptionBudget `minAvailable: 1`. Izpad enega poda ali posodobitev zato ne zapre edine vstopne točke
 ([23](23-api-gateway.md)) in ne ustavi trgov, nakupov in portfelja. Posodobitev zamenja pod za podom brez dodatnega
 (`maxSurge: 0`, `maxUnavailable: 1`). Pri markets in trading tretji pod ne bi dobil povezav: vloga v bazi jih ima deset,
-markets jih sme odpreti pet na pod, trading štiri, da dve ostaneta za ročne ukaze. Njuna charta zato več kot dveh replik
+pod jih sme odpreti štiri, da dve ostaneta za ročne ukaze. Njuna charta zato več kot dveh replik
 ne sprejmeta.
 
 **Kaj pri dveh replikah teče enkrat.** Zahteve in dogodke si poda razdelita, kar sme biti narejeno samo enkrat, pa
@@ -150,7 +167,8 @@ Cena: strežnik prekine tudi odjemalca, ki je dosegljiv, a minuto ne bere podatk
 med veliko obnovo počnejo, zato to omejitev zase izklopijo.
 
 **Napaka v novi različici.** Stari podi strežejo, dokler novi niso pripravljeni, zato različica, ki se ne postavi,
-uporabnika ne doseže. web, tenants in audit začnejo posodobitev z enim poskusnim podom, ki minuto dobiva le del zahtev.
+uporabnika ne doseže. web, tenants, payments in audit začnejo posodobitev z enim poskusnim podom, ki minuto dobiva le del
+zahtev.
 Če različica spodleti, se samodejno vrne prejšnja; v AKS smo to prikazali z namenoma pokvarjeno različico
 ([6](06-cevovod-ci-cd.md#dokazi)).
 
@@ -229,6 +247,25 @@ vedno zavrnejo; kar je le spremljanje ali obveščanje, delovanja ne ustavi.
 
   Denarnica ob tem napiše, da izplačilo ni uspelo in da so krediti spet na računu. Opozorilo na dogodek `WithdrawalFailed` se
   je sprožilo 9 sekund po prvem zavrnjenem izplačilu ([19](19-centralizirano-belezenje.md#dokazi)).
+- **Vihar na enem računalniku**, 28. 12. 2026. Preizkus
+  [`run.sh storm`](https://github.com/RSO-ekipa10/infrastructure/tree/main/local/e2e#the-storm) požene vseh sedem storitev, payments,
+  markets in trading po dvakrat. Šest ljudi hkrati polaga, dviguje, kupuje in prodaja, vsaka četrta zahteva gre na pot dvakrat,
+  medtem pa vsako sekundo ali dve ubije eno od storitev, enkrat tudi posrednik in bazo, ponudnik plačil pa vsakih nekaj sekund
+  zavrača izplačila. Preizkus si zapiše, kaj so ljudje plačali in kaj jim je bilo povedano. S tem nato primerja baze, ponudnika pa
+  vpraša za vsako izplačilo. V 40 sekundah je bilo 19 izpadov in 116 izgubljenih odgovorov, na koncu pa:
+
+  | Kaj | Izid |
+  |---|---|
+  | 471 plačanih pologov | vsak pripisan natanko enkrat, pravemu človeku in v celoti |
+  | 262 izplačil | vsako bremenjeno enkrat in pri ponudniku plačano enkrat |
+  | 80 zavrnjenih izplačil | krediti vrnjeni enkrat, pri ponudniku ni plačano nobeno |
+  | 690 poslov | v knjigi natanko tisti, za katere so ljudje dobili odgovor; ponovni izračun knjige da ista stanja |
+  | krediti | na računih in v delnicah natanko toliko, kolikor je bilo vplačano manj izplačano |
+  | 1769 dogodkov | v revizijski sledi vsak enkrat, veriga drži; za vsak polog, dvig, posel, trg in člana je tam njegov dogodek |
+
+  Nobena zahteva ni dobila `500` in nobena dveh različnih odgovorov. Preizkus pade tudi, če se je v viharju zgodilo premalo. Ali
+  izgube zares opazi, smo preverili z namerno pokvarjenimi podatki: izgubljenim plačilom, pologom, pripisanim nekomu drugemu, in
+  dvakrat izplačanim dvigom.
 - **Poskus z izpadi.** Prejšnja in nova različica storitve tenants sta na enem računalniku hkrati dobivali iste zahteve,
   medtem ko smo jima jemali odvisnosti:
 
