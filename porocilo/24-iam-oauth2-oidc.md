@@ -32,7 +32,7 @@ imeni. Realm zapre poti, po katerih bi lahko kdo prevzel tuj račun, vsako pravi
 | Odjemalec | Vrsta | Tok | Za kaj |
 |---|---|---|---|
 | `web` | javni | avtorizacijska koda s PKCE (S256) | prijava uporabnikov v spletni vmesnik |
-| `tenants` | zaupni | client credentials | edini sme upravljati organizacije in uporabnike (Admin API) |
+| `tenants` | zaupni | client credentials | edini sme upravljati organizacije in uporabnike (Admin API), z dvema skrbniškima vlogama |
 | `payments`, `markets`, `market-maker` | zaupni | client credentials | klici notranjega API-ja trading; brez skrbniških pravic |
 | `tenants-markets` | zaupni | client credentials | klic tenants → markets ob pridružitvi prek deljene povezave |
 
@@ -54,7 +54,7 @@ ime in geslo na eni strani, nato enkratna koda uporabnika, ki jo ima.
 - V `chance browser` dobi vsako ime enake strani, dokler geslo ni pravilno. Izbira organizacije teče samo v seji, ki je
   že prijavljena: pogoj je vloga realma `default-roles-chance`, ki jo Keycloak da vsakemu uporabniku, ki ga ustvari,
   uvoženemu skrbniku platforme pa datoteka realma.
-- Keycloak 26.8.2 organizacije ne zna vprašati v isti prijavi kot gesla. Član ene organizacije jo dobi že v prvem
+- Keycloak 26.8 organizacije ne zna vprašati v isti prijavi kot gesla. Član ene organizacije jo dobi že v prvem
   žetonu, prvi žeton člana več organizacij pa nima nobene. Spletni vmesnik se zato v isti seji prijavi še enkrat in
   Keycloak pokaže izbirnik organizacij brez gesla.
 
@@ -87,6 +87,12 @@ ime in geslo na eni strani, nato enkratna koda uporabnika, ki jo ima.
 **Ponastavitev gesla.** *Forgot Password?* na prijavni strani zažene Keycloakov tok `reset credentials`, ki prek
 istega poštnega strežnika pošlje povezavo na naslov računa; geslo, izbrano tam, zamenja staro. Preverjanje realma
 zahteva ponastavitev, dokler je registracija odprta, in zavrne vsak drug tok za ponastavitev.
+
+**Val prijav.** Keycloak bi sam odprl do 100 povezav do baze, njegova vloga pa jih sme imeti 20, zato bi ob mnogih hkratnih
+prijavah del zahtev spodletel. Zdaj ima največ 15 povezav in obdela 10 zahtev naenkrat, ker vsaka drži povezavo, medtem ko računa
+zgoščeno vrednost gesla. Druge počakajo. Pošto pošlje kar med zahtevo, zato na poštni strežnik čaka največ 3 sekunde namesto
+običajnih 10. Sicer bi deset registracij ob strežniku, ki ne odgovarja, zasedlo vseh deset mest in nihče se ne bi mogel
+prijaviti.
 
 **Prvi skrbnik platforme.** Uvozi se z realmom: uporabniško ime `PLATFORM_ADMIN_USERNAME`, naslov
 `PLATFORM_ADMIN_EMAIL` (uvožen kot potrjen), ime in začasno geslo. Prva prijava zahteva samo novo geslo, zato deluje
@@ -131,13 +137,16 @@ Kratke življenjske dobe: prijavna stran velja 15 minut (Keycloakova privzeta vr
 dejanja 5 minut, povezava iz pošte 5 minut. Preverjanje realma zavrne daljše.
 
 **Varnostne nastavitve.** TLS za zunanje zahteve, zaščita pred ugibanjem gesel (brute force), gesla vsaj 12 znakov,
-žeton dostopa velja 5 minut, žeton za osvežitev se lahko uporabi enkrat, brez žetonov offline. V vrednostih prod
+žeton dostopa velja 5 minut, žeton za osvežitev se lahko uporabi enkrat in največ enkrat ponovi. Ponovitev
+je za obnovo, katere odgovor se je izgubil na poti; brez nje bi se seja končala v vseh zavihkih. Žetona offline ne dobi nihče:
+velja mesec dni in preživi ponastavitev gesla, zato bi z njim profil računa bral tudi tisti, ki pozna samo staro geslo. V vrednostih prod
 NetworkPolicy do Keycloaka spusti samo prehod, preverjanje žetonov na prehodu in pode v `prod`, do vrat za upravljanje
 pa samo opazovanje (v AKS jo uveljavlja Cilium, [10](10-vecnajemnistvo.md)).
 
 **Preverjanje realma.** `src/realm-check.ts` ob vsakem testu preveri datoteko realma: dovoljeni so le znani odjemalci,
 vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Preslikovalnik, ki bi v žeton lahko zapisal
-`platform-admin` ali organizacijo, gradnjo ustavi.
+`platform-admin` ali organizacijo, gradnjo ustavi. Enako jo ustavijo daljše seje, šibkejša zaščita pred ugibanjem gesel ali
+skrbnik platforme, ki bi smel upravljati tudi Keycloak.
 
 ## Analiza
 
@@ -150,7 +159,8 @@ vsak z natanko določenimi tokovi, obsegi in preslikovalniki (mappers). Presliko
 - **Vloge v skupinah organizacije, ne v vlogah realma.** Vloga realma bi veljala v vseh organizacijah uporabnika;
   skrbnik ene organizacije bi bil skrbnik vseh.
 - **Kratek žeton dostopa** (5 minut) omeji škodo ukradenega žetona; obnova z enkratnim žetonom za osvežitev pokaže
-  ponovno uporabo ukradenega žetona.
+  ponovno uporabo ukradenega žetona. Cena dovoljene ponovitve: kdor bi žeton ukradel, ga lahko uporabi enkrat, preden naslednja
+  uporaba konča vse, kar je aplikacija dobila iz seje.
 - **Google prek Keycloaka** namesto prijave z Googlom v spletnem vmesniku: Keycloak ostane edini izdajatelj žetonov,
   zato storitve, prehod in vloge ostanejo enaki. Cena: odjemalca pri Googlu je treba ustvariti in vzdrževati, prijava
   z drugim ponudnikom pa odpre nove poti do tujih računov, zato potrebuje svoja pravila.

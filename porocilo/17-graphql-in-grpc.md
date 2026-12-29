@@ -50,7 +50,8 @@ vmesnik prek GraphQL bere pregled trgov, drugod pa REST.
 - **REST.** `GET /v1/market-data/markets` vrne stran trgov (ali tiste iz `ids`), `.../markets/{marketId}` en trg,
   `.../markets/{marketId}/history` pa zgodovino cen v razredih po 1, 5 ali 15 minut, 1 ali 4 ure ali 1 dan.
 - **`afterSequence`.** Odjemalec, ki je pravkar trgoval, navede številko svojega posla pri trgu ali zgodovini. Dokler
-  posel ni vključen, dobi `409 updating` in vpraša znova.
+  posel ni vključen, dobi `409 updating` in vpraša znova. Po nekaj sekundah bere brez številke, saj market-data ne ve,
+  ali bo posel sploh še prišel.
 - **Shema GraphQL** je v
   [`schema.graphql`](https://github.com/RSO-ekipa10/market-data/blob/main/contracts/graphql/schema.graphql).
   Poizvedbe `markets`, `market` in `history` uporabljajo iste primere uporabe, žetone in pravila najemnikov kot REST. Napaka

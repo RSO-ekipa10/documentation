@@ -30,7 +30,7 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
 | Nova organizacija | `/organizations/new` | vsi | ustvari organizacijo; ustvarjalec postane skrbnik |
 | Pridruži se | `/join` | vsi | sprejme kodo vabila |
 | Organizacije | `/platform/tenants` | skrbnik platforme | seznam organizacij, ustavitev in ponovna aktivacija |
-| Vabila | `/organization/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom |
+| Vabila | `/organization/invites` | skrbnik organizacije | koda vabila z vlogo, številom uporab in rokom; seznam odprtih vabil in preklic |
 | Člani | `/organization/members` | skrbnik organizacije | člani in sprememba vloge |
 | Revizijska sled | `/audit` | skrbnik organizacije | vnosi od najnovejšega, filter, podrobnosti vnosa, preverjanje verige, izvoz v datoteko |
 | Denarnica | `/wallet` | člani | stanje, njegova okvirna vrednost v drugih valutah, polog, dvig |
@@ -59,11 +59,22 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
   uporabnika in zavihek, zato se vrnitev brez izbire ne ponavlja. Preklop je nova prijava z obsegom
   `chance-organization:<alias>` brez obrazca; aplikacija ostane na isti strani ali gre na seznam, če druga
   organizacija te strani nima (en trg, vrnitev s plačila). Preklop v organizacijo, katere član uporabnik ni (več),
-  Keycloak 26.8.2 ne zavrne z napako: znova vpraša za geslo in vrne žeton brez organizacije (za neznano organizacijo
+  Keycloak 26.8 ne zavrne z napako: znova vpraša za geslo in vrne žeton brez organizacije (za neznano organizacijo
   vrne `invalid_scope`). Aplikacija to prepozna, obnovi prejšnjo sejo in na strani, kamor se vrne, pove "Could not
   switch to <ime>: you are not a member of it any more."; ime nese stanje prijave. Tiho se prejšnja seja obdrži le
   po tipki Nazaj, v novem zavihku in za izbirnik, ki mu je potekel čas; druge napake ob vrnitvi pokažejo stran z
   napako.
+- **Žeton vedno za eno organizacijo.** Navadni prijavi takoj sledi še ena, brez obrazca, ki organizacijo imenuje. Seja
+  navadnega obsega bi namreč ob prvi obnovi izgubila vlogo, ko bi se uporabnik pridružil še drugi organizaciji.
+- **Dva zavihka, dve organizaciji.** Keycloak ima za vse zavihke brskalnika eno sejo in v obnovljeni žeton zapiše organizacijo
+  zadnje prijave, tudi če je bila v drugem zavihku. Zavihek si zato zapomni svojo organizacijo in z žetonom za drugo ne pošlje
+  ničesar. Namesto strani pove, da je drug zavihek šel naprej, in ponudi vrnitev.
+- **Tipka Nazaj po preklopu ali odjavi.** Brskalnik lahko prejšnjo stran vrne iz pomnilnika takšno, kot je bila: z imenom in
+  stanjem prejšnje organizacije, medtem ko bi njeni obrazci delovali že v novi. Aplikacija ob vrnitvi primerja prikazano sejo z
+  zdajšnjo, stran izprazni in jo naloži znova. nginx poleg tega `index.html` pošlje z `no-store`, zato je Firefox sploh ne hrani.
+- **Zavrnjena obnova.** Seja pri Keycloaku pogosto še živi, tudi ko žetona za osvežitev ne sprejme več, na primer v podvojenem
+  zavihku. Aplikacija zato enkrat poskusi prijavo brez obrazca in šele nato pokaže stran za prijavo. Če se je v brskalniku
+  medtem prijavil kdo drug, zavihek pove, da je seja potekla; sam od sebe nikoli ne postane zavihek drugega uporabnika.
 - **Nova organizacija ali pridružitev.** Ko seznam članstev novo organizacijo vsebuje in Keycloak jo že pozna, seja sama
   preide vanjo in to pove. V ustavljeno organizacijo nikoli ne preide sama, ponudi le preklop. Medtem izbirnik
   organizacije ne začne svoje prijave, zato se prehod in izbirnik ne prehitevata.
@@ -95,7 +106,8 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
   uporabo preveri, brez delujoče shrambe pa ključ ostane v pomnilniku strani.
 - **Cene.** Seznam trgov, stran trga in portfelj berejo cene iz market-data prek REST. Grafikon je lasten SVG s črto od
   0 do 1 kredita; bralnik zaslona dobi stavek, gumb pa odpre tabelo s številkami. Po poslu stran bere z njegovo številko
-  (`afterSequence`), zato starega stanja nikoli ne pokaže kot novega.
+  (`afterSequence`), zato starega stanja nikoli ne pokaže kot novega. Če posla po petih branjih še ni, prebere
+  najnovejšo ceno brez njega in pove, da je posel sklenjen, graf pa se še osvežuje.
 - **Pregled trgov.** Vsakih deset trgov pride z dvema poizvedbama GraphQL: najprej trgi, nato vse njihove zgodovine
   ([17](17-graphql-in-grpc.md)).
 - **Ko market-data ne odgovori,** trgovanje deluje naprej. Seznam po 5 sekundah pride iz markets, brez cen, in to pove.
@@ -118,7 +130,10 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
 - **Revizijska sled.** Filter (vrste dogodkov, od, do, glavni id, izvajalec, id korelacije) se preveri, preden se
   pošlje, in pošlje šele ob *Apply*. Podrobnosti vnosa pokažejo id-je, obe zgoščeni vrednosti in podatke dogodka.
   Preverjanje verige (`GET /v1/audit/verify`) teče samo na zahtevo, ker audit zanj prebere ves dnevnik; odgovor
-  `503 verify_busy` pokaže, koliko počakati.
+  `503 verify_busy` pokaže, koliko počakati. Dolg dnevnik audit prebere po delih: stran zahteva enega za drugim in pove, koliko
+  vnosov je že v redu, preverjanje pa se da ustaviti in nadaljevati.
+- **Izgubljen odgovor pri novi organizaciji.** Zahteva nima ključa idempotentnosti, zato stran po izgubljenem odgovoru prebere
+  seznam organizacij. Če je nova že na njem, gre naprej, sicer ponudi isto zahtevo z istim kratkim imenom, ki obstaja le enkrat.
 - **Izvoz revizijske sledi.** Ko `config.json` navede naslov funkcije za izvoz (`auditExportUrl`), stran ponudi
   izvoz v CSV ali JSON Lines ([16](16-serverless-funkcija.md)). Zahteva nese uporabnikov žeton in uporabljeni filter,
   ne tistega, ki je šele vpisan. Datoteka dobi ime, ki ga da funkcija, ali `audit-<organizacija>-<dan UTC>.<oblika>`,
@@ -128,14 +143,15 @@ svetlo in temno temo in od širine telefona naprej, brez slogov v vrsticah.
   od 26. 12. 2026.
 - **Izgubljen odgovor.** Zahteva lahko uspe, odgovor pa se na poti izgubi. Denarnica zato takrat ne trdi, da dviga ni bilo: napiše,
   da izid še ni znan in da je isti znesek varno poslati še enkrat, ker ostane ključ `Idempotency-Key` isti. Tako je tudi pri
-  nakupu, prodaji in dejanjih skrbnika. Tak dvig ostane na strani tudi po osvežitvi, dokler ga uporabnik ne pošlje znova ali
+  nakupu, prodaji in dejanjih skrbnika. Sprememba vloge, preklic in pridružitev ključa nimajo, ker ponovitev ničesar ne
+  spremeni; tudi tam stran pove, da izid še ni znan. Nejasen dvig ostane na strani tudi po osvežitvi, dokler ga uporabnik ne pošlje znova ali
   pozabi. Ponovitev vrne prvi dvig, kar stran tudi napiše, sicer bi bil videti kot drugi. Pošlje se tudi, ko je stanje že
   nižje od zneska, ker je prvi poskus kredite morda že vzel.
 - **Tipkovnica.** Obrazec ali vprašanje, ki nadomesti gumb, dobi fokus in ga ob preklicu, tipki Escape ali odgovoru
   vrne, zato fokus nikoli ne skoči na začetek strani.
 - **Strežba.** Slika v dveh stopnjah: Node.js zgradi aplikacijo, uradna slika nginx jo streže brez pravic root.
-  Datoteke z zgoščeno vrednostjo v imenu se hranijo v predpomnilniku eno leto, `index.html` in `config.json` se vedno
-  preverita. Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript. Izvor funkcije za
+  Datoteke z zgoščeno vrednostjo v imenu se hranijo v predpomnilniku eno leto, `config.json` se vedno
+  preveri, `index.html` pa se ne hrani, zato je nova različica vidna takoj. Vsak odgovor ima varnostne glave in Content-Security-Policy brez vrinjenih skript. Izvor funkcije za
   izvoz se doda v `connect-src` ob zagonu vsebnika, samo če je nastavljen.
 
 ## Analiza
