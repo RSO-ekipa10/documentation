@@ -16,7 +16,8 @@ Implementirajte sporočilni sistem za komunikacijo med storitvami.
 ## Kaj smo naredili
 
 Vsaka storitev, ki objavlja, ima svoj tok (stream) v NATS JetStream. Dogodki so v obliki CloudEvents 1.0 (JSON) in
-nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
+ljudi poznajo samo po identifikatorjih, nikoli po imenu ali e-poštnem naslovu. Tri besedila napišejo uporabniki: ime
+organizacije, vprašanje trga in razlog za ustavitev.
 
 | Tok | Objavi | Berejo |
 |---|---|---|
@@ -30,9 +31,10 @@ nosijo samo identifikatorje, nikoli imen ali e-poštnih naslovov.
 - **Subjekti.** `chance.<storitev>.<Dogodek>.<id najemnika>`, na primer
   `chance.payments.DepositSucceeded.<id>`. Bralec si izbere natanko dogodke, ki jih potrebuje, s filtrom.
 - **Hramba.** Tok hrani dogodke 30 dni (po omejitvah, ne do potrditve), zato storitev, ki pride kasneje ali se
-  obnavlja, prebere tudi starejše dogodke. Strežnik ima 2 GiB diska, ki drži približno milijon dogodkov.
-- **Poln tok ustavi samo svojo storitev.** Tok `MARKETS` sme zasesti največ 192 MiB, `TRADING` 384 MiB. Poln tok novih dogodkov ne
-  sprejme in starih ne briše: dogodki te storitve počakajo v izhodni tabeli, za druge tokove pa prostora ne zmanjka.
+  obnavlja, prebere tudi starejše dogodke. Strežnik ima 2 GiB diska, od tega 1 GiB za tokove.
+- **Poln tok ustavi samo svojo storitev.** Vsak tok ima rezerviran svoj prostor: `TENANTS` 128 MiB, `PAYMENTS` in `MARKETS` po
+  192 MiB, `TRADING` 384 MiB. Poln tok novih dogodkov ne sprejme, starih pa ne briše, ker jih morda kdo še ni prebral. Novi počakajo
+  v izhodni tabeli te storitve, objave drugih pa tečejo naprej.
 - **Tok ali potrošnik, ki izgine.** Če se posrednik vrne brez podatkov, storitve markets, trading, market-data in market-maker
   brez ponovnega zagona spet naredijo svoje tokove in potrošnike. Nov potrošnik bere od začetka toka (market-maker samo nove
   dogodke), že obdelane pa zavrže vhodna tabela.
