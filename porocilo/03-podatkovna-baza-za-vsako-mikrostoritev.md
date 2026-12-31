@@ -113,6 +113,12 @@ payment-provider, web, prehod) baze nimajo.
   lastnike in pravice; neuspešna kopija ne izbriše dobrih. Eno bazo zamenja, medtem ko jo njena storitev ves čas sprašuje,
   zamenjavo štirikrat prekine na najslabšem mestu, nato zamenja še vseh sedem po vrsti. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.
+- **Nadgradnja na obstoječih podatkih**, 29. 12. 2026, na enem računalniku. Storitve v različicah, ki so 28. 12. 2026 tekle v
+  AKS, so z vsemi poteki (registracije, pologi, posli, izplačila) napolnile baze. Nato smo jih ustavili in nove različice
+  zagnali na istih bazah, istem posredniku in istem Keycloaku. Ob zagonu so izvedle deset novih migracij v štirih storitvah.
+  Od 70 tabel jih je 58 ostalo vrstico za vrstico enakih, osem jih je seznamov izvedenih migracij, v štirih pa je sled enega
+  odprtega pologa: testni ponudnik plačil po ponovnem zagonu ne pozna starih sej, zato je polog potekel. Vsi poteki in vihar
+  ([13](13-izolacija-in-toleranca-napak.md#dokazi)) so nato uspeli tudi z novimi različicami.
 - Lokalni Kubernetes z Argo CD: opravilo za kopijo, sproženo kot pred izklopom, je zapisalo datoteko; po odstranitvi
   aplikacije `database` sta strežnik in disk s podatki ostala.
 - AKS, 25. 12. 2026: [izklop gruče](https://github.com/RSO-ekipa10/deployments/actions/runs/51827889270) je najprej naredil

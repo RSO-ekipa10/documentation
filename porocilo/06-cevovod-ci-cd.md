@@ -222,6 +222,11 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   | zagon vseh podov hkrati, kot po vklopu gruče | vse zdravo po 57 s |
   | ključ izvajanja, spremenjen v `deployments` | storitev payments ga je prevzela med delovanjem, pod se ni znova zagnal |
 
+- **Vklop po dnevu izdaj**, 29. 12. 2026, v lokalnem Kubernetesu s slikami z Docker Huba. Gručo smo postavili z različicami, ki
+  so 28. 12. 2026 tekle v AKS, jo ustavili, medtem zapisali deset novih različic in jo vklopili z istimi skripti kot workflow
+  `cluster`. Vseh 16 aplikacij je bilo zdravih po 2 min 26 s, noben nov pod se ni znova zagnal. Prvi postavitvi pred tem je
+  med prenosom slik potekel čas za sinhronizacijo, zato opravilo, ki v bazi naredi prijave storitev, ni steklo. `await.sh` je
+  to opazil in zahteval novo sinhronizacijo; po 4 min 23 s je bilo vse zdravo brez ročnega posega.
 - Pull requesti v `deployments`: [namestitev Argo CD](https://github.com/RSO-ekipa10/deployments/pull/1),
   [vračanje neuspele različice](https://github.com/RSO-ekipa10/deployments/pull/2),
   [vklop in izklop gruče](https://github.com/RSO-ekipa10/deployments/pull/3).
