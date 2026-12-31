@@ -25,13 +25,14 @@ uporabi nadomestek v pomnilniku. Samo za lokalni zagon so še `LOCAL_TENANT_IDS`
 | `LOG_LEVEL` | `info` | izvajanje | podrobnost dnevnika | vse |
 | `SECRETS_DIR` | brez | okolje | mapa s skrivnostmi, ena datoteka na ključ | vse |
 | `SHUTDOWN_DELAY_MS` | 5000; market-maker 0 | okolje | kako dolgo po SIGTERM še streže, ko ni več pripravljena | vse |
-| `SERVICE_VERSION` | `unknown` | okolje, vgrajena v sliko | različica v sledeh, v prvih štirih tudi v dnevniku in metrikah | tenants, payments, audit, payment-provider, markets, trading, market-data, market-maker |
+| `SERVICE_VERSION` | `unknown` | okolje, vgrajena v sliko | različica v sledeh, v prvih štirih tudi v dnevniku in metrikah, v market-maker v metrikah | tenants, payments, audit, payment-provider, markets, trading, market-data, market-maker |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | brez, sledi se ne pošiljajo | okolje | kam gredo sledi | iste |
 | `DATABASE_URL` | obvezna | skrivnost | povezava do lastne baze | tenants, payments, audit, markets, trading, market-data |
 | `DATABASE_POOL_MAX` | 5; trading v produkciji, markets in market-data 4 | okolje | največ povezav do baze na pod | iste |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | 5000 | okolje | najdaljši stavek v bazi | tenants, payments, audit |
 | `NATS_URL` | obvezna | okolje | posrednik sporočil | vse razen payment-provider |
 | `STREAM_MAX_AGE_DAYS` | 30 | okolje | kako dolgo tok in izhodna tabela hranita dogodke | tenants, payments, audit, markets, trading |
+| `STREAM_MAX_MIB` | tenants 128, payments 192 | okolje | prostor, ki ga posrednik rezervira za tok storitve | tenants, payments |
 | `OUTBOX_POLL_MS` | 300 | okolje | premor prenosnika pri prazni izhodni tabeli | tenants, payments, markets, trading |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE` | obvezne | okolje | ključi, izdajatelj in prejemnik žetonov | tenants, payments, audit, markets, trading, market-data |
 | `AUTH_ROLES_CLAIM`, `AUTH_TENANT_CLAIM` | `realm_access.roles`, `organization` | okolje | kje v žetonu sta vloga na platformi in organizacija | iste |
@@ -46,7 +47,8 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 
 | Nastavitev | Privzeto | Pomen |
 |---|---|---|
-| `OUTGOING_CONCURRENCY` | 10 | klicev iste odvisnosti hkrati |
+| `OUTGOING_CONCURRENCY` | tenants 10, payments 20 | klicev iste odvisnosti hkrati |
+| `OUTGOING_CONCURRENCY_PER_TENANT` | polovica prejšnje | koliko od teh sme imeti ena organizacija (samo payments) |
 | `OUTGOING_ATTEMPTS` | 3 | poskusov na klic, s prvim |
 | `OUTGOING_RETRY_INITIAL_MS`, `OUTGOING_RETRY_MAX_MS` | 250, 2000 | prvi in najdaljši premor med poskusi |
 | `OUTGOING_BUDGET_MS` | 6000 | do kdaj po začetku se sme začeti nov poskus |
@@ -59,6 +61,8 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | `TENANTS_PER_USER_MAX` | 3 | okolje | organizacij na uporabnika |
 | `TENANT_CREATIONS_PER_HOUR_MAX` | 20 | okolje | novih organizacij na uro na vsej platformi |
 | `TENANT_CREATION` | `open` | okolje | `closed` ustavi ustvarjanje |
+| `INVITES_PER_HOUR_MAX` | 100 | okolje | vabil na uro v eni organizaciji |
+| `ROLE_CHANGES_PER_DAY_MAX` | 100 | okolje | sprememb vlog v 24 urah v eni organizaciji; odvzem vloge ni nikoli zavrnjen |
 | `IDENTITY_SYNC_POLL_MS` | 500 | okolje | premor usklajevanja s Keycloakom |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` | obvezne | okolje | Keycloak in odjemalec za Admin API |
 | `KEYCLOAK_CLIENT_SECRET` | obvezna | skrivnost | skrivnost tega odjemalca |
@@ -82,6 +86,8 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | `EXCHANGE_RATE_API_URL` | `https://v6.exchangerate-api.com` | okolje | storitev z menjalnimi tečaji, samo HTTPS |
 | `PROVIDER_TIMEOUT_MS`, `TRADING_TIMEOUT_MS`, `KEYCLOAK_TIMEOUT_MS`, `EXCHANGE_RATE_TIMEOUT_MS` | 3000 | okolje | čas za en poskus klica |
 | `DEPOSIT_SUCCESS_URL`, `DEPOSIT_CANCEL_URL` | obvezni | okolje | kam plačilna stran vrne kupca |
+| `MAX_OPEN_DEPOSITS_PER_USER`, `MAX_OPEN_DEPOSITS_PER_TENANT` | 5, 200 | okolje | koliko neplačanih pologov hkrati |
+| `MAX_PER_DAY_PER_USER`, `MAX_PER_DAY_PER_TENANT` | 50, 500 | okolje | koliko pologov in koliko dvigov v 24 urah |
 | `JOB_POLL_MS` | 1000 | okolje | premor opravil v ozadju |
 | `FORCE_PAYOUT_FAILURE` | `false` | izvajanje | izplačila namenoma spodletijo, za prikaz povračila |
 | zastavici `deposits`, `withdrawals` | vključeni | izvajanje | novi pologi in dvigi, za vse ali po organizacijah |
@@ -139,7 +145,11 @@ Klici drugih storitev v tenants in payments imajo iste meje:
 | `TRADING_TIMEOUT_MS`, `TRADING_RETRIES` | 3000, 2 | okolje | čas poskusa in ponovitve branja; pisanje se ne ponavlja |
 | `TRADING_CIRCUIT_FAILURES`, `TRADING_CIRCUIT_HALF_OPEN_MS` | 5, 10 000 | okolje | odklopnik klicev v trading |
 
-audit nima drugih nastavitev kot skupne.
+## audit
+
+| Nastavitev | Privzeto | Vrsta | Pomen |
+|---|---|---|---|
+| `VERIFY_MAX_ENTRIES` | 100 000 | okolje | največ vnosov, ki jih preveri ena zahteva za preverjanje verige |
 
 ## payment-provider
 
@@ -152,6 +162,16 @@ audit nima drugih nastavitev kot skupne.
 | `CHECKOUT_TTL_MINUTES` | 30 | okolje | kako dolgo velja plačilna stran |
 | `PAYOUT_DELAY_MS` | 2000 | okolje | koliko traja izplačilo |
 | `STORE_CAP` | 10 000 | okolje | največ sej in največ izplačil v pomnilniku |
+| `STORE_KEEP_MINUTES` | 60 | okolje | kako dolgo zaključena seja ali izplačilo ne odstopi mesta novim |
+
+## identity (Keycloak)
+
+Samo nastavitvi za obremenitev; povezave, pošta in odjemalci so v README repozitorija.
+
+| Nastavitev | V chartu | Vrsta | Pomen |
+|---|---|---|---|
+| `KC_DB_POOL_MAX_SIZE` | 15 | okolje | povezav do baze, manj kot 20, kolikor jih dovoli vloga `keycloak` |
+| `KC_HTTP_POOL_MAX_THREADS` | 10 | okolje | zahtev hkrati, manj kot povezav |
 
 ## Spletni vmesnik
 

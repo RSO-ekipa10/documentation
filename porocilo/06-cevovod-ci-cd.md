@@ -79,15 +79,24 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 - **Neuspela različica.** En poskus traja največ sedem minut. Če se različica do takrat ne postavi ali preizkus
   spodleti, `rollout` izpiše razlog, zapiše zadnjo različico, ki je delovala, in se konča rdeče. Novejše izdaje ne
   povozi, različice, ki je nekoč že delovala, pa ne umakne, ker je vzrok takrat drugje. Nedosegljiva gruča ne šteje
-  kot napaka različice.
-- **Ko je gruča ugasnjena,** `rollout` to ugotovi in se konča zeleno. Ob vklopu pridejo v gručo najnovejše različice
+  kot napaka različice. Če GitHub zapis prejšnje različice zavrne, ga skript poskusi znova.
+- **Kdo za neuspeh izve.** GitHub o neuspelem zagonu piše samo tistemu, ki ga je sprožil, izdajo pa sproži aplikacija GitHub in
+  nočno ustavitev ura. Ob neuspeli izdaji, vklopu ali ustavitvi zato workflow v `deployments` odpre nalogo (issue), dodeljeno
+  obema. Naslednji enak neuspeh je komentar na njej.
+- **Pogled od zunaj.** Preizkusi iz chartov tečejo v gruči. Na koncu izdaje in vklopa zato skript vpraša še javni naslov: stran
+  se mora odpreti, klic brez žetona mora dobiti `401`, notranja pot pa `403`. Če ne odgovori tako in je s to izdajo prišla nova
+  različica prehoda, spletne aplikacije ali Keycloaka, `rollout` vrne prejšnjo, čeprav je preizkus v gruči prestala.
+- **Baza in posrednik ob vrnitvi.** StatefulSet čaka, da njegov pod postane pripravljen, tudi če ga pokvarjena različica nikoli
+  ne bo pripravila. Po vrnitvi prejšnje različice, tudi ročni, zato skript tak pod izbriše, da ga Kubernetes naredi na novo.
+- **Ko je gruča ugasnjena,** `rollout` to ugotovi in se konča zeleno. Če niti GitHub niti Azure ne povesta, ali teče, se konča
+  rdeče, ker o različici ne ve ničesar. Ob vklopu pridejo v gručo najnovejše različice
   in vsi preizkusi tečejo še enkrat; različice, ki takrat spodletijo, workflow `cluster` zamenja s prejšnjimi.
 - **Integracijski testi.** Storitev jih vklopi z vhodom `integration-tests: true`. Tečejo v istem opravilu `test` za
   testi enot, na GitHubovem izvajalcu, in si sami zaženejo, kar potrebujejo: PostgreSQL 18, NATS ali Keycloak v
   vsebniku. Padec ustavi pull request enako kot padec testa enote.
   markets, trading, market-data in market-maker jih poženejo v svojem workflowu `integration.yml`
   ([primer](https://github.com/RSO-ekipa10/markets/blob/main/.github/workflows/integration.yml)), ob vsakem pull requestu in
-  pushu v `main`.
+  pushu v `main`. Pravilo veje zahteva tudi to preverjanje, zato padec tudi tu ustavi združitev.
 - **Združljivost gRPC pogodbe.** trading ima še workflow `proto`: v pull requestu `buf build` preveri `.proto`,
   `buf breaking` pa ga primerja z vejo `main` in ustavi spremembo, ki bi pokvarila obstoječega odjemalca.
 - **Prijava v Azure brez gesla.** V Azure se prijavi samo repozitorij `deployments`, z OIDC: GitHub izda kratkotrajen
@@ -129,11 +138,11 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   različico. Pri canaryju jo v prvi minuti dobi le del zahtev, za to pa zadošča en pod več. Cena: posodobitev je minuto
   daljša, v tej minuti pa stara in nova različica obe bereta dogodke, zato morata delovati ena ob drugi.
 - **Zaupanje.** S ključem aplikacije GitHub lahko cevovod vsake storitve spremeni katerokoli datoteko v `deployments`.
-  Kdor sme združevati v repozitorij storitve, zato posredno odloča o gruči. V ekipi dveh je to sprejemljivo.
+  Kdor sme v repozitorij storitve potisniti vejo, zato posredno odloča o gruči. V ekipi dveh je to sprejemljivo.
 - **Skupni workflow namesto kopije v vsakem repozitoriju.** Sprememba cevovoda se naredi enkrat in velja za vse
-  storitve. Workflow ima oznake različic. Dvanajst od štirinajstih repozitorijev kliče natanko določen commit ene od
-  zadnjih treh različic (`v1.9.0`, `v1.9.1`, `v1.9.2`), zato sprememba skupnega cevovoda pride vanje s pull requestom,
-  ki ga predlaga Dependabot; broker in observability ga kličeta z `@main`. Cena: storitev, ki potrebuje nekaj posebnega,
+  storitve. Workflow ima oznake različic. Vseh štirinajst repozitorijev kliče natanko določen commit ene od
+  zadnjih različic (`v1.9.x`), zato sprememba skupnega cevovoda pride vanje šele s pull requestom,
+  ki to različico zamenja. Cena: zamenjamo jo ročno v vsakem repozitoriju, storitev, ki potrebuje nekaj posebnega, pa
   mora to dodati kot vhod workflowa ali kot svoje dodatno opravilo.
 - **Izdaja ob vsakem pushu v `main` (continuous deployment)** namesto ročne: sprememb je veliko in so majhne; vsaka
   gre skozi teste in preizkus po namestitvi, neuspeh pa se samodejno povrne.
@@ -213,6 +222,11 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
   | zagon vseh podov hkrati, kot po vklopu gruče | vse zdravo po 57 s |
   | ključ izvajanja, spremenjen v `deployments` | storitev payments ga je prevzela med delovanjem, pod se ni znova zagnal |
 
+- **Vklop po dnevu izdaj**, 29. 12. 2026, v lokalnem Kubernetesu s slikami z Docker Huba. Gručo smo postavili z različicami, ki
+  so 28. 12. 2026 tekle v AKS, jo ustavili, medtem zapisali deset novih različic in jo vklopili z istimi skripti kot workflow
+  `cluster`. Vseh 16 aplikacij je bilo zdravih po 2 min 26 s, noben nov pod se ni znova zagnal. Prvi postavitvi pred tem je
+  med prenosom slik potekel čas za sinhronizacijo, zato opravilo, ki v bazi naredi prijave storitev, ni steklo. `await.sh` je
+  to opazil in zahteval novo sinhronizacijo; po 4 min 23 s je bilo vse zdravo brez ročnega posega.
 - Pull requesti v `deployments`: [namestitev Argo CD](https://github.com/RSO-ekipa10/deployments/pull/1),
   [vračanje neuspele različice](https://github.com/RSO-ekipa10/deployments/pull/2),
   [vklop in izklop gruče](https://github.com/RSO-ekipa10/deployments/pull/3).
@@ -225,6 +239,8 @@ kratek `ci-cd.yml`, ki ga pokliče in mu poda nastavitve.
 ## Omejitve in naslednji koraki
 
 - Kadar cevovod v `main` pade, izdaje ni in v gruči ostane prejšnja različica, dokler ga nekdo ne popravi ali znova požene.
+- markets, trading, market-data in market-maker imajo integracijske teste v svojem workflowu. Pull request nanje čaka, izdaja po
+  združitvi pa ne: dve spremembi, ki sta vsaka zase zeleni, bi skupaj lahko prišli v gručo, preden test pade.
 - Mere dostave preberemo iz zgodovine ročno, nadzorne plošče zanje ni.
 - Argo CD kontrolnih vsot chartov cert-manager in Traefik ne preverja; pripeta je samo različica. sha256 preveri le pull
   request prehoda.

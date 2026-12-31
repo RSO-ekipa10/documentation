@@ -51,7 +51,11 @@ flowchart LR
   zažene hkrati ([13](13-izolacija-in-toleranca-napak.md)). Argo CD začne z imenskimi prostori in omejitvami imenskega
   prostora `prod`.
 - **Imenski prostori.** `prod` za storitve, bazo in posrednik; `gateway` za Traefik in oauth2-proxy; `cert-manager`
-  za cert-manager; `monitoring` za opazovanje; `argocd` za Argo CD. Njegova stran ni javna.
+  za cert-manager; `monitoring` za opazovanje; `argocd` za Argo CD. Njegova stran ni javna in do nje ne pride noben pod v
+  gruči; odpremo jo s `kubectl port-forward`.
+- **Brez privilegiranih podov.** Imenski prostori `prod`, `gateway` in `cert-manager` imajo oznako Pod Security `restricted`:
+  Kubernetes v njih zavrne pod, ki bi tekel kot root, si pridobil dodatne pravice ali priklopil disk vozlišča. Izjema je
+  `monitoring`, ker zbiralnik dnevnikov bere datoteke vozlišča.
 - **Omrežna pravila.** Omrežje gruče je Cilium, ki uveljavlja NetworkPolicy. Vklopili smo ga pred prvo namestitvijo; prej
   je AKS pravila prezrl ([10](10-vecnajemnistvo.md)).
 - **Eno ali dve vozlišči.** Samodejno skaliranje doda drugo vozlišče, ko kateri pod na prvem nima prostora, in ga odstrani,
@@ -89,6 +93,9 @@ približno dvanajstih dneh; 40 ur uporabe na mesec stane okoli 14 USD.
   naslednjega vklopa zahteva 15 do 30 minut.
 - **Izklop je samodejen, vklop ročen.** Pozabljena gruča bi tekla vso noč in porabila kredit; pozabljen vklop ne stane
   nič.
+- **Proračun opozori, ne ustavi.** Od 29. 12. 2026 Azure pošlje e-pošto, ko mesec stane 20 in ko stane 40 (v valuti računa).
+  Sporočilo zamuja dan ali dva, ker Azure strošek izve šele po 8 do 24 urah in ga primerja enkrat na dan. Posamezen dan
+  zato še vedno varuje samodejni izklop ([22](22-terraform.md)).
 - **Zmanjkalo je rezerviranega procesorja, ne pomnilnika.** Vsak zabojnik ima zahtevo za CPU in pomnilnik ter omejitev
   pomnilnika, zato Kubernetes ve, koliko podov gre na vozlišče. Ob prvi namestitvi so zahteve na enem vozlišču zasedle
   99 % procesorja in 58 % pomnilnika. Načrtovali smo eno vozlišče, drugo pa samo za konice. Zahteva je rezervacija, ne
@@ -235,8 +242,8 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 | Kaj vidimo | Vzrok | Kaj narediti |
 |---|---|---|
 | naslov aplikacije se ne odpre | gruča je ugasnjena; ugasne se sama štiri ure po vklopu in ponoči | workflow `cluster` z `on`, približno 10 minut |
-| po vklopu se storitve znova zaganjajo | baza ali Keycloak še nista pripravljena | nič, v nekaj minutah se postavijo same; stanje pokaže `cluster` s `status` |
-| `rollout` je rdeč | različica ni postala pripravljena ali je padla na preizkusu | vzrok je v povzetku zagona, prejšnja različica je že nazaj; popravek pride kot nova različica |
+| po vklopu se storitve znova zaganjajo | baza ali Keycloak še nista pripravljena | nič, v nekaj minutah se postavijo same; workflow `cluster` ob vklopu čaka nanje in izpiše, katera še ne odgovarja |
+| `rollout` je rdeč | različica ni postala pripravljena, je padla na preizkusu ali pa z njo naslov aplikacije ne odgovarja | povzetek zagona pove vzrok in ali je prejšnja različica že nazaj; popravek pride kot nova različica |
 | pod je pripravljen, dogodkov pa ne bere; v dnevniku `consumer already exists` | različica želi drugačne nastavitve porabnika, kot jih ima posrednik | `consumers.addOrUpdate` namesto `add`; zamujeni dogodki pridejo sami |
 | `kubectl get hpa` kaže `<unknown>` | strežnik metrik KEDA po vklopu še ni našel vodilnega operaterja | počakati do pet minut |
 | `503 identity_provider_unavailable` | storitev ne dobi ključev ali žetona od Keycloaka | preveriti pod `identity`; že izdani žetoni veljajo do svojega izteka, pet minut |
@@ -247,8 +254,10 @@ Iz napak, ki smo jih v gruči ali pred njo res imeli:
 ## Omejitve in naslednji koraki
 
 1. **V AKS še ni preizkušeno:** izpad vozlišča, na katerem teče baza, in obnova celega strežnika. Znova zagnali smo le vozlišče brez
-   baze ([13](13-izolacija-in-toleranca-napak.md#dokazi)).
+   baze ([13](13-izolacija-in-toleranca-napak.md#dokazi)). Oznake Pod Security in pravila za odhodne povezave smo dodali po zadnjem
+   izklopu gruče, 28. 12. 2026. Z njimi je v lokalnem Kubernetesu (k3s) vseh 16 aplikacij postalo zdravih, v AKS pa še ne tečejo.
 2. **GitHub nočni izklop zamuja.** 24. in 25. 12. 2026 je prvi od treh zagonov namesto ob 23.17 stekel okoli 3.40. Gruča, ki
    jo pozabimo ugasniti, bi zato tekla dobre štiri ure dlje, kar je približno 1,5 USD. 28. 12. 2026 je zadnji od treh zamudil še več: namesto ob
-   3.17 je prišel ob 10.52 in po kopiji baz ugasnil gručo, ki smo jo zjutraj vklopili.
+   3.17 je prišel ob 10.52 in po kopiji baz ugasnil gručo, ki smo jo zjutraj vklopili. Zdaj gručo, vklopljeno v zadnjih štirih
+   urah, pusti pri miru; ta se ugasne sama štiri ure po vklopu.
 3. Izmeriti je treba strošek ustavljene gruče, odkar so na njej podatki.

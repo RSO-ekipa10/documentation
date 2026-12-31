@@ -35,10 +35,10 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
 | `http_request_duration_seconds` | histogram, privzeti razredi prom-client (5 ms do 10 s) | `method`, `route`, `status_code` | vse |
 | `db_pool_connections` | merilnik | `state`: `total` ali `idle` | tenants, payments, audit, markets, trading, market-data |
 | `db_pool_waiting_clients` | merilnik | brez | iste |
-| `service_info` | merilnik, vedno 1 | `version`: commit, ki teče | tenants, payments, audit, payment-provider |
+| `service_info` | merilnik, vedno 1 | `version`: commit, ki teče | vse |
 | `deposits_total`, `withdrawals_total` | števca | `outcome` | payments |
 | `credits_moved_total`, `flag_refusals_total` | števca | `direction`; `flag` | payments |
-| `outbox_oldest_event_age_seconds` | merilnik | brez | payments |
+| `outbox_oldest_event_age_seconds` | merilnik | brez | payments, tenants, markets, trading |
 | `tenants_created_total`, `tenant_creation_refused_total` | števca | `reason` pri zavrnitvah | tenants |
 | `trading_trades_total`, `trading_orders_refused_total` | števca | `kind` (`buy` ali `sale`), pri zavrnitvah še `reason` in `market_status` | trading |
 | `markets_auto_close_total` | števec | `outcome` | markets |
@@ -56,9 +56,10 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
   se nikoli ne bere. V market-maker je vedno `none`. Histogram trajanja te oznake nima: vsaka kombinacija oznak je v njem 14
   nizov, organizacijo pa lahko ustvari vsak.
 - **Napake in trajanje.** Napake so vrednosti `status_code` od 400 naprej. Trajanje teče od prihoda zahteve do konca
-  odgovora, skupaj s preverjanjem žetona. Klicev gRPC v trading ti nizi ne štejejo.
+  odgovora, skupaj s preverjanjem žetona. Zahteva, pri kateri je odjemalec zaprl povezavo pred koncem odgovora, ima
+  `status_code` `499` in čas do takrat; brez nje bi manjkale prav najpočasnejše. Klicev gRPC v trading ti nizi ne štejejo.
 - **Bazen povezav** se prebere ob vsakem zajemu. Čakajoči odjemalci nad 0 pomenijo, da zahteve čakajo na povezavo: bazen
-  (5 povezav na pod, v trading 4) je ozko grlo ali pa povezave držimo predolgo.
+  (5 povezav na pod, v markets, trading in market-data 4) je ozko grlo ali pa povezave držimo predolgo.
 - **Ustvarjanje organizacij.** tenants šteje ustvarjene organizacije in zavrnitve po razlogu (nepotrjen naslov,
   ustavljeno ustvarjanje, preveč v zadnji uri, preveč na uporabnika, zasedeno ime). Vsak razlog obstaja od začetka z
   vrednostjo 0, zato je hitrost zavrnitev definirana pred prvo zavrnitvijo.
@@ -68,7 +69,7 @@ Keycloak, prehod Traefik in posrednik NATS izpostavijo svoje metrike.
   dogodek ne štejeta dvakrat. Veliko začetih in malo plačanih pologov pomeni pokvarjeno pot do plačila, čeprav so vse
   zahteve uspele.
 - **Starost izhodne tabele.** `outbox_oldest_event_age_seconds` pove, koliko časa čaka najstarejši neobjavljen dogodek.
-  Praviloma je pod sekundo; ko raste, trading in audit o pologih ne izvesta ničesar. Prebere se iz baze ob vsakem
+  Praviloma je pod sekundo; ko raste, druge storitve o novih pologih, organizacijah, trgih ali poslih ne izvejo ničesar. Prebere se iz baze ob vsakem
   zajemu, zato raste tudi, ko obstane samo objavljanje.
 - **Števci drugih storitev.** trading šteje posle in zavrnjena naročila z razlogom; markets samodejna zapiranja; market-data,
   kaj se je zgodilo s prebranim dogodkom, koliko poslov trga še manjka pod najvišjo videno številko in napake GraphQL

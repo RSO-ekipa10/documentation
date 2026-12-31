@@ -50,7 +50,7 @@ funkcija   --GET /v1/audit?...&limit=500&cursor=...  isti žeton, X-Correlation-
   pravih vrstah (`seq` celo število od 1, časi v obliki date-time, zgoščeni vrednosti 64 šestnajstiških znakov, `actor`,
   `correlationId` in `causationId` besedilo ali null, `payload` prisoten). En pokvarjen vnos konča izvoz z
   `502 upstream_bad_response`, namesto da bi postal vrstica praznih celic v datoteki z odgovorom `200`.
-- **Datoteka.** CSV po RFC 4180 (z zaščito pred formulami v preglednicah) ali JSON Lines, z vsemi polji vnosa, tudi
+- **Datoteka.** CSV po RFC 4180 (z zaščito pred formulami v preglednicah, tudi v tistih, ki celice ločijo s podpičjem) ali JSON Lines, z vsemi polji vnosa, tudi
   `prevHash` in `hash`. Ime je `audit-<organizacija>-<datum>.<format>`; organizacija se iz žetona prebere šele, ko ga
   je audit sprejel, in samo za ime datoteke.
 - **Datoteka ni nikoli videti cela, če ni.** Funkcija prebere vse strani, preden pošlje prvi bajt. Napaka na katerikoli
@@ -67,16 +67,18 @@ funkcija   --GET /v1/audit?...&limit=500&cursor=...  isti žeton, X-Correlation-
   ([22](22-terraform.md)), v svoji skupini virov. Kateri commit teče, je zapisano v repozitoriju
   [deployments](https://github.com/RSO-ekipa10/deployments) (`functions/audit-export.yaml`). Ob spremembi workflow `function`
   commit zgradi, ga namesti in funkcijo vpraša od zunaj: zahteva brez žetona mora dobiti `401`, spletna stran pa jo sme klicati.
-  Če to ne drži, namesti prejšnji commit.
+  Če to ne drži, namesti prejšnji commit. Gradnja in namestitev sta ločeni opravili: npm požene kodo nekaj sto tujih paketov, zato
+  opravilo, ki gradi, nima prijave v Azure, opravilo s prijavo pa iz paketa ne požene ničesar.
 - **Zmogljivost.** Instanca ima 2 GB pomnilnika in sprejme 8 izvozov hkrati, instanc je lahko največ 5. Osem je manj kot
   deset, kolikor jih dovoli funkcija sama, zato platforma doda instanco, preden bi funkcija izvoz zavrnila.
 - **Lokalni zagon.** `npm run local` zažene majhen strežnik Node, ki zahtevo preda istemu upravljalniku kot gostitelj
   Functions, s pravima objektoma `HttpRequest` in `InvocationContext` iz knjižnice `@azure/functions`. `npm run load`
   (autocannon) pošilja hkratne izvoze in izpiše odgovore po statusu ter zakasnitve (p50, p97,5, p99); cilj zunaj
   lokalnega računalnika zavrne, ker vsak izvoz v Azure stane.
-- **Paket.** Za objavo ostanejo le prevedena koda, `host.json`, `package.json` z zaklenjenimi različicami in
-  produkcijske odvisnosti: pred objavo `npm prune --omit=dev`, `.funcignore` pa izpusti izvorno kodo, teste, pogodbe in
-  lokalne nastavitve. Vzorci v `.funcignore` se začnejo s `/`, da se ne ujemajo z datotekami v `node_modules`.
+- **Paket.** Objavi se samo, kar funkcija potrebuje: prevedena koda, `host.json`, `package.json` in produkcijske odvisnosti v
+  zaklenjenih različicah. `scripts/package.sh` jih zloži v prazno mapo in odvisnosti namesti brez njihovih namestitvenih
+  skript, zato izvorna koda, testi in lokalne nastavitve v paket ne morejo priti. `scripts/try-package.sh` nato iz paketa
+  res naloži funkcijo, še preden gre v Azure.
 
 ## Analiza
 

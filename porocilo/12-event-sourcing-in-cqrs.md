@@ -104,11 +104,21 @@ scenariju preverijo, da je projekcija enaka ponovnemu predvajanju.
   naprej. Sprožilec zavrne `UPDATE`, `DELETE` in `TRUNCATE`; nič se ne briše.
 - **Branje.** `GET /v1/audit` vrne vnose organizacije iz žetona, od najnovejšega, s filtri `type`, `from`, `to`,
   `correlationId`, `actor` in `subject` ter s kazalcem (cursor) za naslednjo stran. `GET /v1/audit/verify` verigo
-  izračuna znova, stran za stranjo, in vrne `{valid, entries, brokenAtSeq}`. Obe poti zahtevata vlogo `tenant-admin`.
+  izračuna znova, stran za stranjo, in vrne `{valid, entries, brokenAtSeq, next}`. Obe poti zahtevata vlogo `tenant-admin`.
+  Dnevnik samo raste, prehod pa na odgovor čaka 30 sekund. Ena zahteva zato preveri največ 100.000 vnosov, `next` pa pove, kje
+  nadaljevati: številko zadnjega vnosa in njegov `hash`. Naslednja zahteva se začne pri vnosu, ki mora imeti prav to vrednost,
+  in jo zanj izračuna še enkrat, zato deli skupaj dokažejo enako kot eno preverjanje.
   Proces izvaja največ dve preverjanji hkrati in največ eno za organizacijo, zato skrbnik ene organizacije ne zasede
   obeh mest; preverjanje čez katero od mej dobi `503 verify_busy` z glavo `Retry-After`.
 - Dogodek organizacije, ki še nima dnevnika, audit negativno potrdi z zakasnitvijo in ga prebere znova, ko je
-  zapisan njen `TenantCreated`. API do takrat odgovarja `503 tenant_not_ready`.
+  zapisan njen `TenantCreated`. API do takrat odgovarja `503 tenant_not_ready`. Premor med poskusi zraste do 30 sekund, po
+  dvajsetih poskusih pa do deset minut: posrednik da ponovljene dogodke pred novimi, zato bi več deset tisoč čakajočih dogodkov
+  ene organizacije ustavilo zapisovanje za vse. Dogodek, ki ga po eni uri še ni mogoče zapisati, pokliče človeka.
+- Če shema z dnevnikom izgine, audit ne naredi nove, tudi če `TenantCreated` pride še enkrat, saj se mora izguba videti. Iz istega
+  razloga dnevnik brez vnosov ni veljaven: vsak se začne s svojim prvim vnosom. Napaka v dnevniku storitve pove, katero shemo je
+  treba obnoviti, dogodki pa počakajo pri posredniku.
+- Uporabniki so v sledi samo kot id, brez imena in naslova. Trajno pa v njej ostanejo tri besedila, ki jih napišejo ljudje:
+  vprašanje trga, ime organizacije in razlog ustavitve.
 
 ## Analiza
 

@@ -30,6 +30,14 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   seznam članov, sprememba vloge) preveri še trenutno članstvo klicatelja v bazi. Skrbnik, ki so mu vlogo pravkar
   odvzeli, s starim žetonom ne more ustvariti vabila ali razveljaviti odvzema (`403`). Vabilo in sprememba vloge
   zakleneta vrstico organizacije, zato vidita odvzem ali ustavitev, potrjeno pred njima.
+- Skrbnik vidi odprta vabila organizacije in jih lahko prekliče; kode vabila mu seznam ne pokaže. Ko nekdo izgubi vlogo
+  skrbnika, se prekličejo tudi njegova še neporabljena vabila za skrbnike, sicer bi se lahko z lastno kodo vrnil.
+- Organizacija sme v 24 urah spremeniti največ sto vlog (`429 role_change_busy`), ker je vsaka sprememba dogodek, ki ga posrednik
+  hrani 30 dni, revizijska sled pa za vedno. Najprej smo omejili eno uro, a bi en uporabnik s tremi organizacijami tudi s sto
+  spremembami na uro v treh tednih napolnil tok vseh organizacij. Odvzem vloge ni nikoli zavrnjen.
+- V eni uri lahko organizacija naredi največ sto vabil (`429 invite_creation_busy`). Odvzem vloge namreč izbriše odprta vabila
+  tega skrbnika; kdor bi si jih prej naredil dva milijona, mu vloge ne bi mogli več vzeti, ker bi brisanje vsakič preseglo
+  časovno omejitev baze.
 - Vir drugega najemnika storitev obravnava kot neobstoječ (`404`), zato nihče ne izve, ali obstaja.
 - Organizacija, ki pošilja veliko zahtev, ne more izriniti drugih. Storitev obdeluje največ 100 zahtev hkrati, ena
   organizacija pa jih sme imeti v teku največ polovico. Naslednja dobi `429 tenant_busy` in `Retry-After`, ostale
@@ -49,7 +57,8 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   ali `suspended`), ime in alias organizacije pa ostaneta id najemnika. Oba atributa bere izbirnik organizacij na
   prijavni strani.
 
-**Nivo baze.** Vsaka baza ima shemo `shared` in eno shemo za vsakega najemnika, `tenant_<32 šestnajstiških znakov>`.
+**Nivo baze.** Baze storitev payments, audit, markets, trading in market-data imajo shemo `shared` in eno shemo za vsakega
+najemnika, `tenant_<32 šestnajstiških znakov>`.
 - Shema najemnika nastane, ko storitev prebere `TenantCreated`: v eni transakciji ustvari shemo, tabele in vrstico v
   registru. Ponovljen dogodek ne naredi ničesar.
 - Vsaka transakcija teče v shemi najemnika iz žetona ali iz dogodka. Samo ena pot v kodi izbere shemo, in ta je
@@ -67,7 +76,8 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
   preklicana, se z e-poštnimi naslovi vred izbriše po 30 dneh.
 - Eno organizacijo lahko obnovimo iz nočne kopije ali odstranimo iz vseh storitev, ne da bi se dotaknili drugih. Za
   odhod je v repozitoriju database opisan postopek: izvoz revizijske sledi, ustavitev, izbris shem in vrstic v vsaki
-  storitvi z izpisom, kaj je bilo izbrisano, in izbris organizacije v Keycloaku. Dogodki in kopije potečejo sami.
+  storitvi z izpisom, kaj je bilo izbrisano, in izbris organizacije v Keycloaku. Izbris se začne šele, ko za ustavitev vedo vse
+  storitve, sicer bi katera shemo naredila znova. Dogodki in kopije potečejo sami.
 
 **Nivo Kubernetes.** Tu smo izbrali model skupnih namestitev: vse organizacije uporabljajo iste pode. Imenski prostori
 (`prod`, `gateway`, `monitoring`) zato ločijo okolje in dele platforme, organizacij pa namenoma ne; razlogi so v
@@ -75,6 +85,10 @@ storitvi in v vsaki bazi. Najemnik vedno pride iz preverjenega žetona, nikoli i
 NetworkPolicy dovoli le potrebne povezave (prehod do
 storitev, storitve do svoje baze, posrednika in identitete, payments, markets in market-maker do notranjih vrat
 trading). V vrednostih prod so politike vklopljene v vseh štirinajstih chartih, v AKS pa jih uveljavlja Cilium.
+Pravila veljajo v obe smeri: pod storitve se lahko poveže samo tja, kar je v njegovem chartu našteto. Kdor bi prevzel pod
+storitve audit, podatkov organizacij zato ne bi imel kam poslati, ne na internet ne na naslov z metapodatki vozlišča. Izmed podov
+v `prod` smeta na internet samo payments, zaradi menjalnih tečajev, in Keycloak, zaradi Googla in pošte. Strežnik PostgreSQL se sam
+ne povezuje nikamor.
 ResourceQuota omeji, koliko procesorja, pomnilnika, podov in diskov sme zasesti `prod` (manj, kot ponuja eno
 vozlišče), in prepove javne naslove; LimitRange da zabojniku brez nastavitev majhne privzete vrednosti. Oboje uveljavi
 Argo CD iz repozitorija
@@ -105,7 +119,7 @@ Za vsak nivo smo primerjali tri modele:
   organizacije iz žetona ne zna prebrati. Delež hkratnih zahtev meri prav to, kar zmanjka: mesta in povezave do
   baze. Cena: delež se šteje v vsakem podu posebej.
 - **Odhod organizacije ročno, s skripto.** Dogodek za izbris, na katerega bi se odzvale vse storitve, bi ob eni sami
-  napaki izbrisal podatke v osmih storitvah. Skripta zavrne organizacijo, ki ni ustavljena, in naredi vsako bazo v
+  napaki izbrisal podatke v šestih storitvah. Skripta zavrne organizacijo, ki ni ustavljena, in naredi vsako bazo v
   eni transakciji.
 - **Najemnik samo iz žetona.** Najemnik iz poti ali telesa zahteve bi pomenil, da napadalec zamenja številko in dobi
   tuje podatke. Izjeme imajo vsaka svoj zanesljiv vir: sprejem vabila (najemnik iz kode vabila), webhook ponudnika
@@ -136,6 +150,18 @@ Za vsak nivo smo primerjali tri modele:
 - Lokalni Kubernetes (k3s), ki politike uveljavlja: storitve so z vklopljenimi NetworkPolicy in kvoto `prod` prestale
   svoje preizkuse. Pokazal je tudi, da je prva povezava novega poda zavrnjena, dokler njegova pravila ne začnejo
   veljati, zato preizkus po namestitvi prvo zahtevo ponovi.
+- Odhodne povezave v istem lokalnem Kubernetesu, 28. 12. 2026: iz podov tenants, payments, audit in payment-provider smo se
+  poskusili povezati na vse druge storitve, naslov z metapodatki vozlišča, Argo CD, Kubernetes API in internet.
+
+  | Pod | Odprto | Zaprto |
+  |---|---|---|
+  | tenants | baza, posrednik, Keycloak, markets | 12 drugih naslovov |
+  | payments | baza, posrednik, Keycloak, ponudnik plačil, trading, internet na vratih 443 | 9 drugih naslovov |
+  | audit | baza, posrednik, Keycloak | 13 drugih naslovov |
+  | payment-provider | payments | 15 drugih naslovov |
+  | Keycloak | baza, internet na vratih 443 in 587 | vseh 6 preizkušenih |
+  | web | nič | vseh 9 preizkušenih |
+
 - AKS, 25. 12. 2026: s politikami, ki jih uveljavlja Cilium, in s kvoto `prod` je vseh 17 aplikacij postalo zdravih
   ([8](08-namestitev-v-oblak.md#dokazi)). Preizkus pokliče sondo storitve prek njenega Service, sonda pa vpraša bazo, zato
   vemo, da politike ti povezavi prepustijo.
@@ -180,7 +206,8 @@ Za vsak nivo smo primerjali tri modele:
 
 ## Omejitve in naslednji koraki
 
-- Podov Traefika ne izbere nobena politika: do njih pride vsak pod v gruči ([20](20-zbiranje-metrik.md)).
+- Podov Traefika ne izbere nobena politika: do njih pride vsak pod v gruči ([20](20-zbiranje-metrik.md)). Kamor koli se smejo
+  povezati še Prometheus, Fluent Bit in cert-manager, ki certifikat dobi z interneta.
 - Pri market-data in observability preizkus po namestitvi pokaže le, da politike prepustijo pot do njunih vrat in
   povezavo market-data z bazo. Da market-data v AKS bere iz posrednika in da Prometheus zajema metrike storitev, smo
   videli posebej ([8](08-namestitev-v-oblak.md#dokazi), [20](20-zbiranje-metrik.md#dokazi)).

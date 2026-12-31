@@ -23,7 +23,7 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
 |---|---|---|---|
 | navadne nastavitve | `PORT`, `METRICS_PORT`, `NATS_URL`, `TRADING_BASE_URL`, `AUTH_ISSUER`, `OUTBOX_POLL_MS`, `STREAM_MAX_AGE_DAYS`, `KEYCLOAK_TIMEOUT_MS` | ConfigMap iz vrednosti charta | ponovni zagon poda (samodejno ob spremembi) |
 | skrivnosti | `DATABASE_URL`, `PROVIDER_API_KEY`, `WEBHOOK_SECRET`, `KEYCLOAK_CLIENT_SECRET`, `EXCHANGE_RATE_API_KEY` | Secret `<storitev>-env` iz organizacijske skrivnosti GitHub, priklopljen kot datoteke | workflow `cluster`, ki znova zažene samo storitve s spremenjeno vrednostjo |
-| ključi izvajanja | `LOG_LEVEL` (vseh sedem mikrostoritev in payment-provider), `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO` in `LEVELS` (market-maker), meje financiranja, najkrajši rok trga in samodejno zapiranje (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX` in `MAX_OFFERS_PER_SIDE` (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
+| ključi izvajanja | `LOG_LEVEL` (vseh sedem mikrostoritev in payment-provider), `FORCE_PAYOUT_FAILURE` (payments), `QUOTING_ENABLED`, `SPREAD_MICRO`, `LEVELS` in `RECHECK_INTERVAL_MS` (market-maker), meje financiranja, najkrajši rok trga, samodejno zapiranje ter omejitvi trgov in povezav na dan (markets), `ORDERS_ENABLED`, `ORDER_AMOUNT_MAX`, `MAX_OFFERS_PER_SIDE` in omejitvi poslov na dan (trading), `HISTORY_MAX_POINTS` in `HISTORY_ENABLED` (market-data) | datoteka iz druge ConfigMap, priklopljena kot mapa | brez ponovnega zagona, v nekaj minutah po združitvi |
 | zastavice funkcij | `deposits` in `withdrawals` (payments), `share-links` (tenants) | datoteka `flags.json` v isti ConfigMap | ena vrstica v `deployments`, brez ponovnega zagona |
 
 ## Kako deluje
@@ -41,7 +41,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
   vrednosti zdaj ključa izvajanja v `env` ne sprejme. Pri payment-provider sprememba brez ponovnega zagona pomeni še nekaj
   več: seje hrani v pomnilniku in bi jih zaradi podrobnejšega dnevnika izgubil.
 - **Pravila trgov brez ponovnega zagona.** markets iz priklopljene ConfigMap bere `LOG_LEVEL`, `MARKET_FUNDING_MIN`,
-  `MARKET_FUNDING_MAX`, `MARKET_MIN_LEAD_MS`, `AUTO_CLOSE_ENABLED` in `AUTO_CLOSE_INTERVAL_MS`. Nova pravila veljajo
+  `MARKET_FUNDING_MAX`, `MARKET_MIN_LEAD_MS`, `AUTO_CLOSE_ENABLED`, `AUTO_CLOSE_INTERVAL_MS`, `MARKETS_PER_DAY_MAX` in
+  `SHARE_LINKS_PER_DAY_MAX`. Nova pravila veljajo
   od naslednje zahteve, obstoječi trgi ostanejo, kot so bili ustvarjeni. Če bi spodnja meja financiranja presegla
   zgornjo, ostaneta obe prejšnji. Izbrisana vrstica vrne zagonsko vrednost, chart pa teh ključev v `env` ne sprejme,
   ker bi okolje prevladalo nad datoteko.
@@ -110,6 +111,8 @@ ob zagonu prebere in preveri vse nastavitve. Nastavitve so v štirih skupinah:
   tok obdrži sporočilo, in čas, ko izhodna tabela obdrži objavljeno vrstico. Storitev tok nastavi ob povezavi, zato
   spremenjeno vrednost prevzame tudi obstoječi tok. Vse storitve, ki objavljajo, imajo isto vrednost, zato storitev,
   nameščena pozneje, še najde starejše dogodke, predvsem `TenantCreated`.
+- **Velikost toka.** `STREAM_MAX_MIB` je prostor, ki ga posrednik rezervira za tok storitve (tenants 128 MiB, payments 192 MiB).
+  Vsi tokovi morajo skupaj v njegovih 1024 MiB ([18](18-event-streaming.md)).
 - **Meje odpornosti so nastavitve.** Število hkratnih klicev, poskusi, premori in odklopnik (`OUTGOING_*`), hkratne
   zahteve (`MAX_REQUESTS_IN_FLIGHT`) in čas poizvedbe (`DATABASE_STATEMENT_TIMEOUT_MS`) so v vrednostih charta; storitev
   jih ob zagonu preveri in se z vrednostjo zunaj meja ne zažene ([13](13-izolacija-in-toleranca-napak.md)).

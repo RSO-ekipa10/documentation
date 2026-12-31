@@ -45,7 +45,12 @@ odšel drugam. Ustavljanje poda na klic ne čaka.
 
 **Polog.**
 1. Uporabnik v spletnem vmesniku vpiše znesek. payments ustvari polog v stanju `pending` in pri ponudniku plačilno
-   sejo (`POST /v1/checkout-sessions` z glavo `Idempotency-Key`).
+   sejo (`POST /v1/checkout-sessions` z glavo `Idempotency-Key`). Neplačanih pologov sme imeti uporabnik hkrati pet,
+   organizacija pa 200; naslednji dobi `409 too_many_open_deposits`. V 24 urah sme uporabnik začeti 50 pologov in 50 dvigov,
+   organizacija pa 500, ne glede na to, kako so se končali; naslednji dobi `429` in čas čakanja. Brez prve meje bi en uporabnik
+   zasedel vse seje pri ponudniku. Druga varuje tok dogodkov: posrednik vsak končan polog in dvig hrani 30 dni, poln tok pa bi
+   ustavil pripis kreditov vsem. Dvig, ki ga ob izpadu storitve trading ni bilo mogoče poslati, ni dogodek in šteje samo eno
+   uro, da kratek izpad nikomur ne porabi dneva.
 2. Brskalnik gre na ponudnikovo plačilno stran in uporabnik plača ali zavrne. Stran pokaže znesek, metapodatke pod
    berljivimi oznakami (`depositId` kot "Deposit ID") in koliko časa je seja še odprta ("Closes in 30 minutes"), ne
    ure, ker ne pozna časovnega pasu kupca. Za sejo, ki ni več odprta, stran vrne `409` s povezavo nazaj v trgovino.
@@ -56,6 +61,10 @@ odšel drugam. Ustavljanje poda na klic ne čaka.
 
 **Dvig** je saga: trading najprej odšteje kredite (bremenitev), nato payments pri ponudniku ustvari izplačilo. Če
 izplačilo spodleti, payments objavi `WithdrawalFailed` in trading kredite vrne ([13. Izolacija](13-izolacija-in-toleranca-napak.md)).
+Kredite vrne samo, kadar ponudnik zavrne izplačilo samo (`400`, `422`). Vsaka druga zavrnitev, na primer med menjavo ključa, ne
+pove, ali je prejšnji poskus z izgubljenim odgovorom uspel, zato ga payments ponovi z istim ključem. Da izplačila ne pozna, pove
+ponudnik s kodo `payout_not_found`; navaden `404`, na primer posrednika na poti ali napačnega naslova, ne pomeni ničesar.
+Enako ne odloči odgovor, v katerem se znesek ali prejemnik ne ujemata z zapisom v payments.
 
 **Potrditev verodostojnosti.**
 - Ključ za ExchangeRate-API gre samo v glavo `Authorization: Bearer` in samo prek HTTPS. Storitev ga sprejme tudi v naslovu, a bi
@@ -103,6 +112,7 @@ izplačilo spodleti, payments objavi `WithdrawalFailed` in trading kredite vrne 
 ## Omejitve in naslednji koraki
 
 - Tečaji brezplačnega paketa so po pogojih ponudnika primerni samo za okviren prikaz, zato po njih nikoli ne preračunamo plačila.
-- Ponudnik hrani stanje v pomnilniku: po ponovnem zagonu ne pozna starih sej. payments tako sejo obravnava kot
+- Ponudnik hrani stanje v pomnilniku (zaključeno sejo in izplačilo še najmanj eno uro, da ju payments lahko prebere): po ponovnem
+  zagonu ne pozna starih sej. payments tako sejo obravnava kot
   izgubljeno in polog zaključi kot neuspešen. Tako se lahko konča tudi že plačan polog, če se ponudnik znova zažene, preden
   payments izve za plačilo. Pravi ponudnik svoje seje hrani.

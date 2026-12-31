@@ -45,12 +45,14 @@ flowchart LR
   operator(["Skrbnik platforme"]) --> chance
   chance["<b>Chance</b><br/>napovedni trgi organizacij"]
   chance -->|"plačila, izplačila; webhook nazaj"| provider["Plačilni ponudnik<br/>(simuliran)"]
+  chance -->|"tečaji valut"| rates["ExchangeRate-API"]
   chance -->|"prijava z računom Google"| google["Google"]
   chance -->|"potrditev naslova, novo geslo"| mail["Poštni strežnik"]
   github["GitHub in Docker Hub"] -->|"različice in slike"| chance
 ```
 
-Vse, kar je znotraj polja Chance, je naše in teče v eni gruči Kubernetes; naslednji diagram ga odpre.
+Vse, kar je znotraj polja Chance, je naše. Teče v eni gruči Kubernetes, le izvoz revizijske sledi je funkcija zunaj nje, na
+Azure Functions ([16](16-serverless-funkcija.md)). Naslednji diagram polje odpre.
 
 ## Arhitektura
 
@@ -74,6 +76,9 @@ flowchart LR
   markets -->|"HTTP: financiranje"| trading
   maker["market-maker"] -->|"HTTP: ponudbe bota"| trading
   tenants -->|"Admin API"| identity
+  tenants -->|"HTTP: povezava za deljenje"| markets
+  user -->|"HTTPS: izvoz"| export["audit-export<br/>Azure Functions"]
+  export -->|"žeton uporabnika"| gw
 
   tenants -.-> nats[("NATS JetStream")]
   payments <-.-> nats
@@ -104,7 +109,7 @@ objavitelja k bralcu).
   `TRADING`). Dogodek se zapiše v izhodno tabelo v isti transakciji kot sprememba in se objavi pozneje
   ([18. Event streaming](18-event-streaming.md)).
 - **Podatki.** En strežnik PostgreSQL z ločeno bazo in ločeno prijavno vlogo za vsako storitev. Znotraj baze ima vsak
-  najemnik svojo shemo ([3. Podatkovna baza](03-podatkovna-baza-za-vsako-mikrostoritev.md),
+  najemnik svojo shemo, le v bazi storitve tenants ga loči varnost na nivoju vrstic ([3. Podatkovna baza](03-podatkovna-baza-za-vsako-mikrostoritev.md),
   [10. Večnajemništvo](10-vecnajemnistvo.md)).
 - **Denar na enem mestu.** Vsi krediti in delnice so v storitvi trading, v knjigi dogodkov, ki se ne spreminja, samo
   dopolnjuje. Druge storitve kredite zahtevajo s klicem in jih nikoli ne hranijo same
@@ -123,7 +128,7 @@ objavitelja k bralcu).
 |---|---|---|---|---|
 | pod baze izgine | obiskovalec vsake pol sekunde nekaj zahteva | vse storitve se povežejo same, brez posega | 60 s | 14 s ([13](13-izolacija-in-toleranca-napak.md#dokazi)) |
 | izide nova različica spletne strani | brskalniki stran ves čas odpirajo | stran se odpre v stari ali novi različici | 99 % odpiranj | 99,8 %, 998 od 1000 ([13](13-izolacija-in-toleranca-napak.md#dokazi)) |
-| dogodkov je več, kot jih en pod zapiše | 57 dogodkov na sekundo, podu omejen procesor | drugi pod se zažene sam in dnevnik dohiti | 1 min po zagonu poda | 48 s ([18](18-event-streaming.md#dokazi)) |
+| dogodkov je več, kot jih en pod zapiše | 57 dogodkov na sekundo, podu omejen procesor | drugi pod se zažene sam in dnevnik dohiti (KEDA, vklopljena za ta prikaz) | 1 min po zagonu poda | 48 s ([18](18-event-streaming.md#dokazi)) |
 | pologe je treba ustaviti | aplikacija je v uporabi | pologi stojijo, dvigi tečejo, nič se ne zažene znova | 2 min po združitvi | 53 s ([14](14-upravljanje-s-konfiguracijo.md)) |
 | razvijalec združi spremembo storitve | gruča teče | sprememba je preizkušena in v gruči | 10 min | mediana 3,2 min, največ 4,4 min ([6](06-cevovod-ci-cd.md#dokazi)) |
 | član ene organizacije zahteva vir druge | veljaven žeton, znan id | vir zanj ne obstaja | vedno `404` | `404` pri trgu, ponudbi in članih, dnevnik samo svoj ([8](08-namestitev-v-oblak.md#dokazi)) |

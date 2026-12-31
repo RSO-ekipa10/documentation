@@ -15,7 +15,7 @@ Implementirajte API Gateway za centralizirano upravljanje dostopa do mikrostorit
 | Terminacija TLS | ✓ | cert-manager; v AKS s certifikatom Let's Encrypt (HTTP-01), lokalno s samopodpisanim |
 | Avtentikacija in avtorizacija prek prehoda | ✓ | oauth2-proxy prek ForwardAuth: veljaven žeton na vsaki zaščiteni poti, vloga `platform-admin` na poteh skrbnika platforme (seznam organizacij, ustavitev in ponovna aktivacija) |
 | Dodatna funkcionalnost (rate limiting, ...) | ✓ | omejevanje števila zahtev z glavo `RateLimit-Policy`, odstranjevanje glav, varnostne glave, časovne omejitve do storitev, metrike |
-| Delovanje z več storitvami prek URL-jev | ✓ | v AKS spletna stran in Keycloak na istem javnem naslovu; poti do API-jev z žetonom v Dockerju |
+| Delovanje z več storitvami prek URL-jev | ✓ | v AKS spletna stran, Keycloak in API-ji storitev na istem javnem naslovu ([celotna aplikacija v brskalniku](08-namestitev-v-oblak.md)); vsaka pot posebej v Dockerju |
 
 ## Kaj smo naredili
 
@@ -45,7 +45,7 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   3. `headers`: odgovor dobi `Cache-Control: private, no-store`, tudi odgovori 401, 403 in 429 kasnejših korakov.
   4. `policy-*`: odgovor dobi glavo `RateLimit-Policy` z omejitvijo razreda v obliki osnutka IETF za te glave
      (`"api";q=50;w=1` je 50 zahtev v oknu ene sekunde), tudi odgovora 401 in 429.
-  5. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public` in `rl-tenant-create`.
+  5. omejevanje števila zahtev: `rl-api`, strožji `rl-trading`, `rl-public`, `rl-tenant-create` in `rl-sign-up`.
   6. `auth-user` ali `auth-platform-admin`: oauth2-proxy preveri podpis, izdajatelja, občinstvo in rok žetona ter
      vlogo skrbnika platforme, kjer je zahtevana.
   7. `retry`: če se povezava s podom storitve ne vzpostavi, poskusi znova, skupaj petkrat. Ker je zadnji, ponovitev ne šteje v
@@ -56,6 +56,12 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   poti, zato shema vrednosti zavrne izraz brez `^` in `$`.
 - **Zavrnjeno.** `/v1/internal`, `/admin` in `/realms/master` vedno vrnejo `403` (`deny-all`): notranji API-ji,
   skrbniška konzola Keycloaka in glavni realm so dosegljivi le znotraj gruče.
+- **Obrazci, ki pošljejo pošto.** Registracija, stran za potrditev naslova, menjava naslova in pozabljeno geslo pošljejo sporočilo na
+  naslov, ki ga lahko vpiše kdorkoli, poštni račun pa jih dovoli 500 na dan. Skript bi jih porabil v minuti, nato se ne bi mogel registrirati
+  nihče. Zato imajo svoj razred `sign-up`: z enega naslova se lahko naenkrat registrira 20 ljudi, nato trije na uro. Izbira gesla
+  teče po isti poti kot potrditev naslova, a se ne šteje, da nikogar ne ustavi na pol poti. Prijava ostane pri običajni omejitvi. Pot
+  realma s podpičjem je zaprta, ker bi bila lahko drug zapis istega obrazca. Traefik ob vsaki spremembi svojih nastavitev začne
+  šteti znova, torej tudi ob vsakem novem podu; na dan z veliko izdajami omejitev pošto zato varuje slabše.
 - **TLS.** cert-manager pridobi certifikat Let's Encrypt prek izziva HTTP-01 skozi isti Gateway; HTTP se preusmeri
   na HTTPS. Javni gostitelj pride iz spremenljivke organizacije `PUBLIC_HOST`
   ([14](14-upravljanje-s-konfiguracijo.md)); v AKS je to ime, ki ga Azure da javnemu naslovu Traefika
@@ -65,8 +71,10 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   ([6](06-cevovod-ci-cd.md)). Dokler CRD-jev ni, prvi poskusi ostalih delov spodletijo in Argo CD jih ponovi. Gateway
   API ostaja na v1.6.3, ker Traefik 3.7 dokumentira podporo zanjo. Skrivnosti oauth2-proxy so datoteke priklopljenega
   Secreta, ne spremenljivke okolja.
-- **Omrežna pravila.** V vrednostih prod NetworkPolicy dovoli do oauth2-proxy samo Traefik in preizkus po namestitvi. V AKS
-  jo uveljavlja Cilium.
+- **Omrežna pravila.** V vrednostih prod NetworkPolicy dovoli do oauth2-proxy samo Traefik in preizkus po namestitvi, sam pa se
+  sme povezati le s Keycloakom, po podpisne ključe. V AKS jo uveljavlja Cilium.
+- **Preizkus po namestitvi** vpraša prehod prek HTTPS: zaprta pot mora vrniti `403`, pot z žetonom brez žetona `401`, HTTP pa
+  preusmeritev. Prehod brez poti ali brez preverjanja žetona zato izdaje ne prestane.
 - **Javna pot do deljene povezave.** Kdor dobi povezavo do trga, morda še nima računa. Zato je
   `POST /v1/shared-markets/lookup` odprt brez žetona, a samo ta metoda na točno tej poti; žeton povezave je v telesu,
   da ne pride v dnevnike. Omejitev razreda `public` ustavi ugibanje. Sosednja notranja pot, ki tenants pove, ali
@@ -140,8 +148,8 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   `/v1/internal` 403.
 - Vlogo na poti ustavitve preizkusi `tests/e2e/routing.test.ts` tudi z drugačnim zapisom iste poti (`//`, `..`, `%73`,
   poševnica na koncu): skrbnik organizacije povsod dobi `403`, pot, ki besedo `suspend` samo vsebuje, pa ostane odprta.
-- **Do oauth2-proxy pride samo Traefik**, AKS, 28. 12. 2026. Iz poda payments, ki sme pošiljati kamorkoli, Keycloak odgovori `200`,
-  oauth2-proxy pa v štirih sekundah ne odgovori, ker povezavo zavrže NetworkPolicy. Zahteva od zunaj brez žetona gre skozi Traefik in
+- **Do oauth2-proxy pride samo Traefik**, AKS, 28. 12. 2026. Iz poda payments, ki je takrat smel pošiljati kamorkoli, je Keycloak odgovoril
+  `200`, oauth2-proxy pa v štirih sekundah ne, ker povezavo zavrže NetworkPolicy. Zahteva od zunaj brez žetona gre skozi Traefik in
   dobi njegov `401`.
 - **Nova različica prehoda v AKS**, 28. 12. 2026 ob 10.09. Skripta je petnajst minut štirikrat na sekundo vprašala tri poti skozi prehod.
   Vseh 10.776 zahtev je dobilo pravilen odgovor, najpočasnejša v 0,64 s. Po posodobitvi je na vsakem od
@@ -158,4 +166,6 @@ markets, trading, market-data, tenants, payments, audit, payment-provider, ident
   in ko se drugo pridruži pozneje, ju narazen postavi šele naslednja posodobitev.
 - Ponovni poskus pri drugem podu v AKS še ni preizkušen. Preverjanje žetona ga nima: če odpove vozlišče z enim od podov
   oauth2-proxy, lahko del zahtev v tem času dobi `5xx`.
+- Omejitev `sign-up` ustavi en naslov, ne pa tudi napada z mnogih naslovov hkrati. Proti temu pomaga le captcha, ki je v
+  Keycloaku pripravljena, a izklopljena.
 - Odgovori prehoda (401, 403, 429, 502, 504) niso problemi RFC 9457 kot odgovori storitev; odjemalec se odloči po statusu.

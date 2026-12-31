@@ -12,7 +12,7 @@ arhitekture mikrostoritev ter jih namestite na gručo Kubernetes.
 | Minimalna zahteva | Stanje | Kje |
 |---|---|---|
 | IDE | ✓ | Visual Studio Code z ESLint in TypeScript; nastavitve in razhroščevanje opisujejo [navodila za lokalni razvoj](https://github.com/RSO-ekipa10/infrastructure/blob/main/local/README.md#in-the-editor) |
-| Struktura projekta po dobrih praksah | ✓ | `src/`, `tests/`, `contracts/`, `migrations/`, `helm/` v vsaki storitvi |
+| Struktura projekta po dobrih praksah | ✓ | `src/`, `tests/`, `contracts/`, `helm/` v vsaki storitvi, `migrations/` v vsaki z bazo |
 | Razvojno okolje z vsemi datotekami | ✓ | `package.json` in `package-lock.json`, `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `Dockerfile`, `compose.yaml` |
 | Navodila za druge razvijalce | ✓ | razdelek "Run locally" v README vsake storitve |
 | Vsaj dve mikrostoritvi poleg GUI | ✓ | sedem: tri (Erik) in štiri (Dominik), [seznam](00-uvod.md#mikrostoritve) |
@@ -39,8 +39,9 @@ transakciji ene storitve.
 **Komunikacija.**
 - Uporabnik kliče REST API-je storitev skozi prehod (`/v1/tenants`, `/v1/markets`, `/v1/trading`, ...).
 - Storitev kliče drugo storitev neposredno samo, ko potrebuje odgovor takoj: payments zahteva bremenitev ob dvigu,
-  markets financiranje ob odprtju trga, market-maker postavlja ponudbe bota. Ti klici gredo na notranja vrata, ki jih
-  prehod ne izpostavi (`/v1/internal` zavrne). Bremenitev gre prek gRPC, ostali klici prek REST
+  markets financiranje ob odprtju trga, market-maker postavlja ponudbe bota, tenants pa vpraša markets, koga sme spustiti
+  povezava za deljenje. trading ima za te klice notranja vrata, poti pod `/v1/internal` pa prehod zavrne pri vseh. Bremenitev
+  gre prek gRPC, ostali klici prek REST
   ([17. GraphQL in gRPC](17-graphql-in-grpc.md)).
 - Vse ostalo so dogodki: storitev objavi, kaj se je zgodilo, druge se odzovejo ([18. Event streaming](18-event-streaming.md)).
 

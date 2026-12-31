@@ -29,13 +29,14 @@ payment-provider, web, prehod) baze nimajo.
   namestitvi požene opravilo (Job), ki ustvari manjkajoče vloge in baze, vlogam znova nastavi gesla iz Secreta in
   omejitve povezav ter vsem drugim odvzame pravice. Opravilo nikoli ničesar ne zbriše.
 - **Omejitve povezav.** Od skupnih 100 povezav jih sme vloga imeti 10, vloge storitev tenants, payments in audit 13, Keycloak
-  pa 20. Storitev drži največ 5 povezav na pod, zato gresta v omejitev dva poda: dve repliki markets ali stari in novi pod med
-  posodobitvijo. Tri storitve s 13 povezavami začnejo posodobitev s poskusnim podom (canary), ki ima bazen dveh. trading
-  ima v produkciji prav tako dve repliki, a po 4 povezave, da dve ostaneta za ročne ukaze. Ena storitev, ki pušča
+  pa 20. tenants, payments in audit držijo največ 5 povezav na pod, zato gresta v omejitev stari in novi pod med posodobitvijo
+  in še poskusni pod (canary), ki ima bazen dveh. markets, trading in market-data imajo lahko v produkciji dve repliki, a po 4
+  povezave, da dve ostaneta za ročne ukaze. Ena storitev, ki pušča
   povezave, ne more zasesti celotnega strežnika (pregrada, angl. bulkhead).
-- **Sheme v bazi.** Vsaka baza ima shemo `shared` za podatke, ki niso od enega najemnika (seznam najemnikov, izhodna
-  in vhodna tabela dogodkov), in eno shemo za vsakega najemnika (`tenant_<id>`) z enakimi tabelami
-  ([10. Večnajemništvo](10-vecnajemnistvo.md)).
+- **Sheme v bazi.** Pet baz ima shemo `shared` za podatke, ki niso od enega najemnika (seznam najemnikov, izhodna
+  in vhodna tabela dogodkov), in eno shemo za vsakega najemnika (`tenant_<id>`) z enakimi tabelami. Baza storitve tenants ima
+  vse organizacije v shemi `shared`, ločene z varnostjo na nivoju vrstic ([10. Večnajemništvo](10-vecnajemnistvo.md)); bazo
+  Keycloaka ureja Keycloak sam.
 - **Migracije.** Datoteke SQL v `migrations/shared/` in `migrations/tenant/` so oštevilčene in se ob zagonu izvedejo
   po vrsti, vsaka enkrat. Vsaka shema hrani seznam izvedenih datotek s kontrolno vsoto; datoteka, spremenjena po
   izvedbi, ustavi zagon. Pod hkratnim zaklepom (advisory lock) več podov ne migrira hkrati.
@@ -48,9 +49,26 @@ payment-provider, web, prehod) baze nimajo.
   (`market_id`, `tenant_id`, uporabnik) nimajo tujih ključev.
 - **Varnostne kopije.** Opravilo zapiše cel strežnik v eno stisnjeno datoteko na svojem disku in obdrži zadnjih sedem.
   Požene se pred vsakim izklopom gruče, tudi pred samodejnim nočnim ([8](08-namestitev-v-oblak.md)); če gruča ponoči
-  teče, ga vsako noč sproži CronJob. Datoteka dobi končno ime šele, ko je popolna, stare pa se brišejo šele po uspešni
-  novi. Iz kopije lahko obnovimo cel strežnik, eno bazo poleg žive ali eno samo organizacijo
+  teče, ga vsako noč sproži CronJob. Datoteka dobi končno ime šele, ko je popolna in je v njej vsaka baza, stare pa se brišejo
+  šele po uspešni novi. Iz kopije lahko obnovimo cel strežnik, eno bazo poleg žive ali eno samo organizacijo
   ([10. Večnajemništvo](10-vecnajemnistvo.md)).
+- **Zamenjava žive baze.** Obnovljena baza najprej stoji poleg žive, da jo lahko pregledamo. Skript
+  `replace-database.sh` ju nato zamenja: za približno sekundo ne spusti nikogar v nobeno od njiju, imeni, lastnika in pravice
+  pa spremeni v eni transakciji. Če zamenjavo prekine napaka, Ctrl-C ali izgubljena povezava, ima storitev svojo prejšnjo bazo.
+  Ta tudi po uspehu ostane pod imenom `<baza>_old` in jo isti skript lahko vrne. Po obnovi je treba znova zagnati pode: Keycloak
+  hrani realm v pomnilniku, in dokler se ne zažene znova, se ne more prijaviti nihče. Cel strežnik obnovimo enako, bazo za bazo.
+- **Kadar starejšo bazo dobi ena sama storitev,** mora dogodke, ki so prišli po kopiji, prebrati še enkrat. Posrednik jih hrani 30
+  dni, a jih šteje za obdelane, zato bi današnji polog ostal plačan v payments in ga v trading ne bi bilo. V tem primeru njene
+  bralce pri posredniku izbrišemo. Storitev jih naredi na novo in bere od začetka, kar baza že ima, pa zavrne tabela prejetih
+  dogodkov. Ukaz je v README repozitorija database. Bazi storitev trading in market-data obnovimo skupaj, iz iste kopije: trading
+  številke poslov po kopiji podeli še enkrat, market-data pa bi nove posle štela za že znane. Če se vrne samo baza tenants, stanje
+  organizacij in članstva prepišemo iz prejšnje, ki je ostala kot `tenants_old`: drugi poznajo novejšega in starejšemu ne bi
+  verjeli. Po vsaki obnovi je treba znova odstraniti organizacije, ki so odšle po kopiji.
+- **Obnova veliko organizacij.** Obnova ene baze naredi tabele vseh organizacij v eni transakciji in vsako zaklene. S privzeto
+  nastavitvijo je obnova baze trading s 150 organizacijami uspela, z 320 pa ne, čeprav je bila kopija popolna. Zato ima strežnik
+  zdaj štirikrat več prostora za zaklepe (`max_locks_per_transaction`).
+- **Omejitev začasnih datotek.** Baze in dnevnik transakcij (WAL) si delijo en disk, strežnik brez prostora za WAL pa se ne
+  zažene več. Zato sme ena poizvedba za urejanje porabiti največ 512 MB diska (`temp_file_limit`).
 - **Omejitve kot zadnja varovalka.** Pravila kode so ponovljena v bazi: negativno stanje, druga knjižba istega
   poslovnega ključa ali cena izven mreže zavrne tudi baza.
 
@@ -92,8 +110,15 @@ payment-provider, web, prehod) baze nimajo.
   | `schema_migrations` | 8 | izvedena datoteka SQL s kontrolno vsoto |
 
 - `scripts/test-backup.sh` na strežniku v Dockerju naredi kopijo, jo obnovi v prazen strežnik in primerja podatke,
-  lastnike in pravice; neuspešna kopija ne izbriše dobrih. Teče v vsakem pull requestu.
+  lastnike in pravice; neuspešna kopija ne izbriše dobrih. Eno bazo zamenja, medtem ko jo njena storitev ves čas sprašuje,
+  zamenjavo štirikrat prekine na najslabšem mestu, nato zamenja še vseh sedem po vrsti. Teče v vsakem pull requestu.
 - Integracijski testi storitev tečejo na PostgreSQL 18.
+- **Nadgradnja na obstoječih podatkih**, 29. 12. 2026, na enem računalniku. Storitve v različicah, ki so 28. 12. 2026 tekle v
+  AKS, so z vsemi poteki (registracije, pologi, posli, izplačila) napolnile baze. Nato smo jih ustavili in nove različice
+  zagnali na istih bazah, istem posredniku in istem Keycloaku. Ob zagonu so izvedle deset novih migracij v štirih storitvah.
+  Od 70 tabel jih je 58 ostalo vrstico za vrstico enakih, osem jih je seznamov izvedenih migracij, v štirih pa je sled enega
+  odprtega pologa: testni ponudnik plačil po ponovnem zagonu ne pozna starih sej, zato je polog potekel. Vsi poteki in vihar
+  ([13](13-izolacija-in-toleranca-napak.md#dokazi)) so nato uspeli tudi z novimi različicami.
 - Lokalni Kubernetes z Argo CD: opravilo za kopijo, sproženo kot pred izklopom, je zapisalo datoteko; po odstranitvi
   aplikacije `database` sta strežnik in disk s podatki ostala.
 - AKS, 25. 12. 2026: [izklop gruče](https://github.com/RSO-ekipa10/deployments/actions/runs/51827889270) je najprej naredil
@@ -102,8 +127,8 @@ payment-provider, web, prehod) baze nimajo.
 ## Omejitve in naslednji koraki
 
 - Kopije so v isti gruči kot podatki; kopije zunaj nje (Blob Storage) še ni.
-- V AKS sta preizkušeni obnova ene baze poleg žive in obnova ene organizacije ([10](10-vecnajemnistvo.md#dokazi)); obnova celega
-  strežnika le v Dockerju.
+- V AKS sta preizkušeni obnova ene baze poleg žive in obnova ene organizacije ([10](10-vecnajemnistvo.md#dokazi)); zamenjava
+  žive baze in obnova celega strežnika le v Dockerju.
 - Neuspela kopija izklopa ne ustavi, ker disk s podatki ostane; zagon se konča rdeče.
 - Ena replika strežnika: ob ponovnem zagonu poda so storitve nekaj sekund brez baze (sonde pripravljenosti jih
   medtem umaknejo iz prometa).

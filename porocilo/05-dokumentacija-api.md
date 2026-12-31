@@ -12,7 +12,7 @@ Ustvarite dokumentacijo za API.
 |---|---|---|
 | OpenAPI ali Postman za končne točke | ✓ | `contracts/openapi.yaml` (OpenAPI 3.1) v tenants, payments, audit, markets, trading, market-data, payment-provider in audit-export; shema GraphQL v market-data |
 | Formati zahtev in odgovorov | ✓ | sheme v pogodbah, preverjene s testi |
-| Primeri tovorov | ✓ | pri vseh 410 telesih JSON v osmih pogodbah; brez primera je le sedem odgovorov HTML plačilne strani; test zavrne telo brez primera |
+| Primeri tovorov | ✓ | pri vseh telesih JSON v osmih pogodbah, teh je več kot 400; brez primera je le sedem odgovorov HTML plačilne strani; test zavrne telo brez primera |
 | Sporočila o napakah za vsako storitev | ✓ | enotna oblika RFC 9457 s stalnim poljem `code` |
 
 ## Kaj smo naredili
@@ -39,8 +39,8 @@ Pogodbe se dajo brati v brskalniku, brez namestitve in brez gruče:
 
 ## Kako deluje
 
-- **Pogodba najprej.** Pogodba nastane pred kodo; storitev, ki kliče drugo, ima v `contracts/outgoing/` opis klicev,
-  ki jih pričakuje, in v `contracts/external/` kopijo tuje pogodbe s kontrolno vsoto.
+- **Pogodba najprej.** Pogodba nastane pred kodo; storitev, ki kliče drugo, ima med svojimi pogodbami tudi opis klicev,
+  ki jih pričakuje (markets in market-maker v `contracts/outgoing/`). Kopije tujih pogodb so v `contracts/external/`.
 - **Testi pogodb.** Testi preverijo, da ima vsaka pot v kodi svojo operacijo v pogodbi in obratno, ter da vsak odgovor
   ustreza shemi. Sprememba API-ja brez spremembe pogodbe zato ne gre skozi cevovod, prav tako ne sprememba, ki bi
   podrla obstoječega odjemalca ([6](06-cevovod-ci-cd.md)).
